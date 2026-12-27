@@ -15,9 +15,9 @@ export function middleware(req: NextRequest) {
     return res;
   }
   const url = req.nextUrl.clone();
-  url.pathname = `/${pickLang(req.cookies.get(LANG_COOKIE)?.value, req.headers.get("accept-language"))}${pathname}`;
+  url.pathname = `/${pickLang(req.cookies.get(LANG_COOKIE)?.value)}${pathname}`;
   return NextResponse.rewrite(url);
 }
 
 /** Pages only: no API, no build files, nothing with a file extension, no generated pictures. */
-export const config = { matcher: ["/((?!api/|_next/|apple-icon|icon|opengraph-image|.*\\.).*)"] };
+export const config = { matcher: ["/((?!api/|_next/|apple-icon|icon|.*\\.).*)"] };
