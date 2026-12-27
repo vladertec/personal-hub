@@ -12,7 +12,7 @@ export const generateStaticParams = () => SWEDEN_SECTIONS.map((s) => ({ section:
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, section } = await params;
   const found = getSection(section);
-  return found ? pageMeta(lang, found.title, found.intro) : {};
+  return found ? pageMeta(lang, `/sweden/${section}`, found) : {};
 }
 
 export default async function SwedenPage({ params }: Props) {

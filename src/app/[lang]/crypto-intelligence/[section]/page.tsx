@@ -12,7 +12,7 @@ export const generateStaticParams = () => SECTIONS.map((s) => ({ section: s.slug
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, section } = await params;
   const found = getSection(section);
-  return found ? pageMeta(lang, found.title, found.intro) : {};
+  return found ? pageMeta(lang, `/crypto-intelligence/${section}`, found) : {};
 }
 
 export default async function CryptoPage({ params }: Props) {

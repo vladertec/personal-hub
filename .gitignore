@@ -17,6 +17,7 @@
 
 # production
 /build
+/front-door/dist/
 
 # misc
 .DS_Store
