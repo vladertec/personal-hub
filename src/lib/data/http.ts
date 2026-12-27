@@ -18,11 +18,13 @@ class HttpError extends Error {
 const active = new Map<string, number>();
 const queues = new Map<string, (() => void)[]>();
 const MAX_PER_HOST = 6;
+/** Publishers that ask for more restraint, or stop answering without it. */
+const FEWER: Record<string, number> = { "fred.stlouisfed.org": 2 };
 
-/** At most six calls at a time to one publisher, so a full page does not look like a flood. */
+/** A few calls at a time to one publisher, so a full page does not look like a flood. */
 async function withHostSlot<T>(url: string, fn: () => Promise<T>): Promise<T> {
   const host = new URL(url).hostname;
-  if ((active.get(host) ?? 0) >= MAX_PER_HOST) {
+  if ((active.get(host) ?? 0) >= (FEWER[host] ?? MAX_PER_HOST)) {
     await new Promise<void>((resolve) => {
       const queue = queues.get(host) ?? [];
       queue.push(resolve);

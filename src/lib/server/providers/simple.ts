@@ -1,24 +1,29 @@
 import "server-only";
 import * as XLSX from "xlsx";
 import type { Observation } from "@/lib/types";
-import { fetchBytes, fetchText, parseCsv } from "../http";
+import { fetchBytes, fetchJson, fetchText, parseCsv } from "../http";
+
+const FRED_BUDGET_MS = 5_000;
 
 /**
- * FRED public CSV download (no API key needed). FRED blocks browser-like
- * user agents on this endpoint, so a plain client UA is sent.
+ * With FRED_API_KEY the official API answers. Without a key the public CSV download does, which
+ * may turn a hosting platform away: a short wait then leads to the last good copy.
  */
 export async function fetchFred(id: string): Promise<Observation[]> {
-  const text = await fetchText(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, {
-    headers: { "User-Agent": "personal-hub/1.0" },
-  });
-  const rows = parseCsv(text);
-  const out: Observation[] = [];
-  for (const r of rows) {
-    const date = r.observation_date ?? r.DATE;
-    const v = Number(r[id]);
-    if (date && r[id] !== "." && r[id] !== "" && Number.isFinite(v)) out.push([date, v]);
+  const init = { headers: { "User-Agent": "personal-hub/1.0" } };
+  const key = process.env.FRED_API_KEY;
+  if (key) {
+    const query = new URLSearchParams({ series_id: id, api_key: key, file_type: "json" });
+    const { observations } = await fetchJson<{ observations: { date: string; value: string }[] }>(`https://api.stlouisfed.org/fred/series/observations?${query}`, init);
+    return fredRows(observations.map((o) => [o.date, o.value]));
   }
-  return out;
+  const rows = parseCsv(await fetchText(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, init, FRED_BUDGET_MS));
+  return fredRows(rows.map((r) => [r.observation_date, r[id]]));
+}
+
+/** A missing value is an empty field in the download and a dot in the API. */
+function fredRows(rows: [date?: string, value?: string][]): Observation[] {
+  return rows.flatMap(([date, value]): Observation[] => (date && value && value !== "." && Number.isFinite(Number(value)) ? [[date, Number(value)]] : []));
 }
 
 /** Caldara & Iacoviello Geopolitical Risk index (monthly XLS export). */
