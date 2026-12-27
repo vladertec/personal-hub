@@ -11,14 +11,14 @@ const LANGS: { id: Lang; label: string; name: string }[] = [
 ];
 const THEMES = ["dark", "light"] as const;
 
-const group = "flex rounded-lg border border-border bg-panel p-0.5 text-xs";
+const group = "flex rounded-lg border border-border bg-panel p-0.5";
 const item = "flex items-center justify-center gap-1 rounded-md px-2 transition-colors duration-150";
 
-/** Language and theme. Compact in the top bar, larger targets in the phone drawer. */
+/** Language and theme. Compact in the top bar, larger targets in the phone drawer and for the fingers on a tablet. */
 export function Preferences({ large = false }: { large?: boolean }) {
   const { t, lang } = useT();
   const { setLang, theme, setTheme } = useSettings();
-  const size = large ? "min-h-10 flex-1" : "min-h-7";
+  const size = large ? "min-h-10 flex-1 text-sm" : "min-h-9 min-w-9 text-sm lg:min-h-7 lg:min-w-0 lg:text-xs";
 
   return (
     <div className={`flex gap-2 ${large ? "flex-col" : "items-center"}`}>
@@ -50,7 +50,7 @@ export function Preferences({ large = false }: { large?: boolean }) {
               onClick={() => setTheme(id)}
               className={`${item} ${size} ${theme === id ? "bg-panel-2 text-text" : "text-muted hover:text-text"}`}
             >
-              {id === "dark" ? <Moon size={14} aria-hidden /> : <Sun size={14} aria-hidden />}
+              {id === "dark" ? <Moon aria-hidden className="size-4 lg:size-3.5" /> : <Sun aria-hidden className="size-4 lg:size-3.5" />}
               {large && name}
             </button>
           );

@@ -175,13 +175,21 @@ body {
 /* The main chart of a page. The small viewport unit keeps it still while a phone hides its address bar. */
 :root {
   --chart-hero: clamp(13.5rem, 44svh, 40rem);
+  /* Height of the top bar: larger where fingers use it. */
+  --bar: 3.5rem;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --bar: 3rem;
+  }
 }
 
 /* The browser of a phone keeps a fifth of the screen for itself. The chart then gives way, so that its
-   dates stay above the bar at the bottom: 29rem is that bar and everything that stands over the chart. */
+   dates stay above the bar at the bottom: 29.5rem is that bar and everything that stands over the chart. */
 @media (max-width: 40rem) {
   :root {
-    --chart-hero: clamp(13rem, 100svh - 29rem, 44svh);
+    --chart-hero: clamp(12.5rem, 100svh - 29.5rem, 44svh);
   }
 }
 
@@ -189,13 +197,14 @@ body {
 .chart-hero {
   flex: 1 0 auto;
   height: var(--chart-hero);
-  max-height: max(var(--chart-hero), calc(100svh - 17rem));
+  max-height: max(var(--chart-hero), calc(100svh - 14rem - var(--bar)));
 }
 
 /* A phone on its side has room for the chart or for everything above it, not for both. */
 @media (max-height: 30rem) {
   :root {
     --chart-hero: 11rem;
+    --bar: 3rem;
   }
 }
 
@@ -248,8 +257,18 @@ body {
   }
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .nav-drawer[open] {
   animation: drawer 0.2s ease-out;
+}
+
+/* It takes the focus when it opens, and is plain to see without a frame. */
+.nav-drawer:focus-visible {
+  outline: none;
 }
 
 @keyframes drawer {
@@ -264,10 +283,5 @@ body {
   .nav-drawer[open] {
     animation: none;
   }
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 

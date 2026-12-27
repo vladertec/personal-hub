@@ -40,9 +40,9 @@ export function ProjectShell({ slug, children }: { slug: string; children: React
 
   return (
     <RefreshScope id={slug}>
-      <div className="flex min-h-[calc(100dvh-3rem)]">
+      <div className="flex min-h-[calc(100dvh-var(--bar))]">
         {!single && <aside
-          className={`sticky top-12 hidden h-[calc(100dvh-3rem)] shrink-0 flex-col border-r border-border transition-[width] duration-200 motion-reduce:transition-none lg:flex ${rail ? "w-14" : "w-60 3xl:w-68"}`}
+          className={`sticky top-(--bar) hidden h-[calc(100dvh-var(--bar))] shrink-0 flex-col border-r border-border transition-[width] duration-200 motion-reduce:transition-none lg:flex ${rail ? "w-14" : "w-60 3xl:w-68"}`}
         >
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             <Sections project={project} suffix={suffix} rail={rail} />
@@ -117,7 +117,12 @@ function Drawer({ title, children }: { title: string; children: React.ReactNode 
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      // The browser would pick the first button and draw a frame around it. The menu itself takes the
+      // focus instead: the first Tab still leads to the button, and only the keyboard shows the frame.
+      el.focus();
+    }
     if (!open && el.open) el.close();
   }, [open]);
 
@@ -126,6 +131,7 @@ function Drawer({ title, children }: { title: string; children: React.ReactNode 
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       aria-label={t("menu")}
       onClose={() => setNavDrawer(false)}
       onClick={(e) => {
@@ -134,10 +140,10 @@ function Drawer({ title, children }: { title: string; children: React.ReactNode 
       className="nav-drawer fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,86vw)] border-r border-border bg-bg p-0 text-text backdrop:bg-black/50 lg:hidden"
     >
       <div className="flex h-full flex-col">
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-4 pr-1">
-          <h2 className="truncate text-sm font-semibold">{title}</h2>
-          <button type="button" onClick={() => setNavDrawer(false)} aria-label={t("close")} className="grid h-11 w-11 place-items-center rounded-lg text-muted hover:text-text">
-            <X size={18} aria-hidden />
+        <div className="flex h-(--bar) shrink-0 items-center justify-between border-b border-border pl-4 pr-1.5">
+          <h2 className="truncate text-base font-semibold">{title}</h2>
+          <button type="button" onClick={() => setNavDrawer(false)} aria-label={t("close")} className="group grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted transition duration-150 hover:bg-panel-2 hover:text-text active:scale-90 active:bg-panel-2 motion-reduce:transition-none">
+            <X size={22} aria-hidden className="transition-transform duration-200 group-hover:rotate-90 motion-reduce:transition-none" />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">{children}</div>

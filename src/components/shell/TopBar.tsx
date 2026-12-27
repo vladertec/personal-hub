@@ -35,34 +35,34 @@ export function TopBar() {
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2 focus:text-sm">
         {t("skipToContent")}
       </a>
-      <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-bg/90 px-2 backdrop-blur sm:gap-3 sm:px-4">
+      <header className="sticky top-0 z-30 flex h-(--bar) items-center gap-2 border-b border-border bg-bg/90 px-2 backdrop-blur sm:gap-3 sm:px-4">
         {active && (
           <button
             type="button"
             onClick={() => setNavDrawer(true)}
             aria-label={t("openMenu")}
             aria-expanded={drawerOpen}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:text-text lg:hidden"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:text-text lg:hidden"
           >
-            <Menu size={18} aria-hidden />
+            <Menu size={22} aria-hidden />
           </button>
         )}
         <Link href="/" aria-label={t("appName")} className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
-          <span className="grid h-6 w-6 place-items-center rounded-md bg-accent/15 text-accent">
-            <AppIcon name="hub" size={14} />
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/15 text-accent lg:h-6 lg:w-6 lg:rounded-md">
+            <AppIcon name="hub" className="size-[18px] lg:size-3.5" />
           </span>
           <span className="hidden xl:inline">{t("appName")}</span>
         </Link>
 
         {/* Phones switch projects in the bottom bar, so the name alone is enough here. */}
-        <p className="min-w-0 truncate text-sm font-medium md:hidden">{active ? tl(active.title) : t("appName")}</p>
+        <p className="min-w-0 truncate text-base font-medium md:hidden">{active ? tl(active.title) : t("appName")}</p>
         <nav aria-label={t("projects")} className="hidden min-w-0 items-center gap-1 md:flex">
           {PROJECTS.map((p) => (
             <Link
               key={p.slug}
               href={hrefOf(p)}
               aria-current={active?.slug === p.slug ? "true" : undefined}
-              className={`flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm transition-colors duration-150 ${
+              className={`flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-base transition-colors lg:min-h-8 lg:px-2.5 lg:text-sm duration-150 ${
                 active?.slug === p.slug ? "bg-panel-2 text-text" : "text-muted hover:text-text"
               }`}
             >
@@ -78,7 +78,7 @@ export function TopBar() {
           {active && (
             <div className="flex items-center gap-1.5">
               {updatedLabel && (
-                <p className="text-[11px] leading-none tabular-nums text-faint" title={updatedLabel}>
+                <p className="text-[13px] leading-none tabular-nums text-faint lg:text-[11px]" title={updatedLabel}>
                   <span className="hidden xl:inline">{updatedLabel}</span>
                   <time className="xl:hidden" dateTime={new Date(updatedAt!).toISOString()}>{clock}</time>
                 </p>
@@ -90,9 +90,9 @@ export function TopBar() {
                 aria-label={t("refresh")}
                 aria-busy={refreshing}
                 title={t("refresh")}
-                className={`grid h-9 w-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:text-text disabled:cursor-default md:h-8 md:w-8 ${refreshing ? "disabled:opacity-100" : "disabled:opacity-40"}`}
+                className={`grid h-11 w-11 place-items-center rounded-xl text-muted transition-colors duration-150 hover:text-text disabled:cursor-default lg:h-8 lg:w-8 lg:rounded-lg ${refreshing ? "disabled:opacity-100" : "disabled:opacity-40"}`}
               >
-                <RefreshCw size={15} aria-hidden className={refreshing ? "motion-safe:animate-spin" : ""} />
+                <RefreshCw aria-hidden className={`size-[18px] lg:size-[15px] ${refreshing ? "motion-safe:animate-spin" : ""}`} />
               </button>
             </div>
           )}
