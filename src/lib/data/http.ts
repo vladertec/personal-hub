@@ -18,13 +18,14 @@ class HttpError extends Error {
 const active = new Map<string, number>();
 const queues = new Map<string, (() => void)[]>();
 const MAX_PER_HOST = 6;
-/** Publishers that ask for more restraint, or stop answering without it. */
-const FEWER: Record<string, number> = { "fred.stlouisfed.org": 2 };
+/** FRED asks for restraint and leaves some servers without any answer. After one such silence nobody waits for it again until the pause is over. */
+const CAREFUL: Record<string, { atOnce: number; pauseMs: number }> = { "fred.stlouisfed.org": { atOnce: 2, pauseMs: 10 * 60_000 } };
+const silentUntil = new Map<string, number>();
 
 /** A few calls at a time to one publisher, so a full page does not look like a flood. */
 async function withHostSlot<T>(url: string, fn: () => Promise<T>): Promise<T> {
   const host = new URL(url).hostname;
-  if ((active.get(host) ?? 0) >= (FEWER[host] ?? MAX_PER_HOST)) {
+  if ((active.get(host) ?? 0) >= (CAREFUL[host]?.atOnce ?? MAX_PER_HOST)) {
     await new Promise<void>((resolve) => {
       const queue = queues.get(host) ?? [];
       queue.push(resolve);
@@ -63,7 +64,9 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * The budget matters more than the count: a serverless route has to answer in time.
  */
 async function request<T>(url: string, init: RequestInit, budgetMs: number, read: (res: Response) => Promise<T>): Promise<T> {
+  const host = new URL(url).hostname;
   return withHostSlot(url, async () => {
+    if ((silentUntil.get(host) ?? 0) > Date.now()) throw new Error(`${host} does not answer`);
     const started = Date.now();
     let lastError: unknown;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -79,6 +82,7 @@ async function request<T>(url: string, init: RequestInit, budgetMs: number, read
         await wait(pause);
       }
     }
+    if (CAREFUL[host] && !(lastError instanceof HttpError)) silentUntil.set(host, Date.now() + CAREFUL[host].pauseMs);
     throw lastError;
   });
 }

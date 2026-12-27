@@ -3,7 +3,7 @@ import * as XLSX from "xlsx";
 import type { Observation } from "@/lib/types";
 import { fetchBytes, fetchJson, fetchText, parseCsv } from "../http";
 
-const FRED_BUDGET_MS = 5_000;
+const FRED_BUDGET_MS = 4_000;
 
 /**
  * With FRED_API_KEY the official API answers. Without a key the public CSV download does, which

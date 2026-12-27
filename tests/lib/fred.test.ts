@@ -19,6 +19,17 @@ describe("FRED", () => {
     expect(await fetchFred("UNRATE")).toEqual([["2026-10-01", 4.1], ["2026-12-01", 4]]);
     expect(ask.mock.calls[0][0]).toContain("fredgraph.csv?id=UNRATE");
   });
+  it("is not waited for again after it stayed silent", async () => {
+    vi.stubEnv("FRED_API_KEY", "");
+    vi.resetModules();
+    const { fetchFred: fresh } = await import("@/lib/server/providers/simple");
+    const ask = vi.fn(async () => Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError")));
+    vi.stubGlobal("fetch", ask);
+    await expect(fresh("UNRATE")).rejects.toThrow("timeout");
+    const calls = ask.mock.calls.length;
+    await expect(fresh("DGS10")).rejects.toThrow("fred.stlouisfed.org does not answer");
+    expect(ask).toHaveBeenCalledTimes(calls);
+  });
   it("is read from the official API with a key", async () => {
     vi.stubEnv("FRED_API_KEY", "abc");
     const ask = answerWith(JSON.stringify({ observations: [{ date: "2026-10-01", value: "4.1" }, { date: "2026-11-01", value: "." }] }));
