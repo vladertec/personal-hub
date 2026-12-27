@@ -130,7 +130,7 @@ const flows = {
   },
   "Search engines are kept out, and a phone may keep the hub on its home screen": async (check) => {
     const page = await open("/world-statistics/overview", { lang: "en" });
-    for (const path of ["/world-statistics/overview", "/robots.txt", "/api/pulse", "/opengraph-image", "/logos/btc.svg"]) {
+    for (const path of ["/world-statistics/overview", "/robots.txt", "/api/pulse", "/preview.jpg", "/logos/btc.svg"]) {
       const header = (await page.request.get(BASE + path)).headers()["x-robots-tag"] ?? "";
       check(/noindex.*nofollow/.test(header), `${path} says "${header}"`);
     }
@@ -177,6 +177,45 @@ const flows = {
     await page.locator("nav a[href^='/world-statistics']:visible").last().click();
     await page.waitForURL("**/world-statistics/**");
     check(page.url().endsWith("/jobs"), `came back to ${page.url()}`);
+    return page;
+  },
+  "The menu opens without a frame around its close button, and the keyboard still finds it": async (check) => {
+    const page = await open("/world-statistics/jobs", { size: "phone", lang: "en" });
+    const close = page.locator("dialog button").first();
+    const frame = () => close.evaluate((el) => getComputedStyle(el).outlineStyle !== "none");
+    await page.locator("header button").first().click();
+    check((await close.isVisible()) && !(await frame()), "a frame is drawn as soon as the menu opens");
+    await page.keyboard.press("Tab");
+    check((await close.evaluate((el) => el === document.activeElement)) && (await frame()), "Tab does not lead to the button, or does not show it");
+    await page.keyboard.press("Enter");
+    check(!(await close.isVisible()), "Enter does not close the menu");
+    await page.locator("header button").first().click();
+    await page.keyboard.press("Escape");
+    check(!(await close.isVisible()), "Escape does not close the menu");
+    return page;
+  },
+  "A new visitor starts in English in every country, and a choice stays": async (check) => {
+    const context = await browser.newContext({ locale: "uk-UA", viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    page.errors = [];
+    const lang = () => page.locator("html").getAttribute("lang");
+    await page.goto(`${BASE}/world-statistics/overview`);
+    await settled(page);
+    check((await lang()) === "en", `starts in ${await lang()}`);
+    await page.getByRole("button", { name: /Українська/ }).click();
+    await settled(page);
+    await page.goto(`${BASE}/sweden/overview`);
+    await settled(page);
+    check((await lang()) === "uk", `turned to ${await lang()} on the next page`);
+    return page;
+  },
+  "The top bar is larger where fingers use it": async (check) => {
+    const page = await open("/world-statistics/jobs", { size: "tablet", lang: "ru" });
+    const sizes = () => page.evaluate(() => [document.querySelector("header"), document.querySelector("header button[aria-busy]")].map((el) => el.getBoundingClientRect().height));
+    const [bar, button] = await sizes();
+    check(bar === 56 && button >= 44, `tablet: bar ${bar}, button ${button}`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    check((await sizes())[0] === 48, `laptop: bar ${(await sizes())[0]}`);
     return page;
   },
   "A figure on the world pages that is not the world's says whose it is": async (check) => {
