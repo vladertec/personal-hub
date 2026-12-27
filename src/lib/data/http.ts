@@ -40,8 +40,16 @@ async function withHostSlot<T>(url: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Node only says "fetch failed". Why it failed stands one level deeper. */
+function withReason(error: unknown, url: string): unknown {
+  const cause = error instanceof TypeError ? (error.cause as { code?: string; message?: string } | undefined) : undefined;
+  return cause ? new Error(`${new URL(url).hostname}: ${cause.code ?? cause.message}`, { cause: error }) : error;
+}
+
 async function fetchOnce(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
-  const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+  const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) }).catch((error) => {
+    throw withReason(error, url);
+  });
   if (!res.ok) throw new HttpError(res.status, url, (Number(res.headers.get("retry-after")) || 0) * 1000);
   return res;
 }
