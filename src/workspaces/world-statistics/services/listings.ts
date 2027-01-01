@@ -75,12 +75,35 @@ async function loadFeed(key: string, fetcher: () => Promise<ListingCompany[]>, p
   return missing;
 }
 
+interface ScreenerRow {
+  symbol?: string;
+  name?: string;
+  marketCap?: string;
+  country?: string;
+  sector?: string;
+}
+
+/**
+ * Nasdaq's screener covers all three US exchanges, and turns some hosting platforms away. A public repository keeps
+ * a copy, up to a few weeks old. That is enough for the names and their order: prices and values come from Yahoo.
+ */
+async function screener(): Promise<ScreenerRow[]> {
+  try {
+    const json = await fetchJson<{ data?: { rows?: ScreenerRow[] } }>(
+      "https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true",
+      { headers: { "User-Agent": UA, Accept: "application/json" } },
+    );
+    if (json.data?.rows?.length) return json.data.rows;
+  } catch {
+    // The copy is asked next.
+  }
+  const copies = await Promise.all(["nasdaq", "nyse", "amex"].map((exchange) =>
+    fetchJson<ScreenerRow[]>(`https://raw.githubusercontent.com/rreichel3/US-Stock-Symbols/main/${exchange}/${exchange}_full_tickers.json`, {}, 15_000)));
+  return copies.flat();
+}
+
 async function fetchUs(): Promise<ListingCompany[]> {
-  const json = await fetchJson<{ data?: { rows?: { symbol?: string; name?: string; marketCap?: string; country?: string; sector?: string }[] } }>(
-    "https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true",
-    { headers: { "User-Agent": UA, Accept: "application/json" } },
-  );
-  const rows = json.data?.rows ?? [];
+  const rows = await screener();
   if (rows.length < 3000) throw new Error("US screener was too small");
 
   const parsed = [];

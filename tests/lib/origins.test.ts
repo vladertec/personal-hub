@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { backupsOf, ORIGINS } from "@/lib/data/origins";
 import { sourceFor } from "@/lib/data/present";
 import { allSeries } from "@/lib/data/registry";
-import { fetchTreasury, ORIGIN_FILES, ORIGIN_TABLES } from "@/lib/server/providers/origins";
+import { fetchTreasury, ORIGIN_FILES, ORIGIN_TABLES, readCensus } from "@/lib/server/providers/origins";
 import type { SeriesSpec } from "@/lib/server/providers/specs";
 
 const spec = (part: object) => ({ label: "", unit: "%", freq: "D", geography: "", ...part }) as SeriesSpec;
@@ -52,5 +52,40 @@ describe("the yields of the Treasury", () => {
     vi.useFakeTimers({ now: Date.UTC(2027, 0, 1, 12), toFake: ["Date"] });
     vi.stubGlobal("fetch", answers(403));
     await expect(fetchTreasury()).rejects.toThrow("HTTP 403");
+  });
+});
+
+describe("the files of the other offices", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const file = (columns: string, rows: string[]) => [
+    "CATEGORIES", "cat_idx,cat_code,cat_desc,cat_indent", '1,MDM,"Durable Goods",0', '2,NXA,"Capital Goods, ex Aircraft",0', "", "",
+    "DATA TYPES", "dt_idx,dt_code,dt_desc,dt_unit", '1,VS,"Shipments",MLN$', '2,NO,"New Orders",MLN$', "", "",
+    "GEO LEVELS", "geo_idx,geo_code,geo_desc", '1,US,"U.S. Total"', '2,NO,"Northeast"', "", "",
+    "TIME PERIODS", "per_idx,per_name", "1,Oct-2026", "2,Nov-2026", "3,Dec-2026", "", "", "NOTES", '"Text"', "", "",
+    "DATA", columns, ...rows, "",
+  ].join("\r\n");
+
+  it("gives the adjusted U.S. figures of one Census series, with or without margins of error", () => {
+    const long = file("per_idx,cat_idx,dt_idx,et_idx,geo_idx,is_adj,val", ["1,2,2,0,1,1,70", "2,2,2,0,1,1,71.5", "2,2,2,0,1,0,99", "2,2,2,1,1,1,0.4", "2,2,2,0,2,1,12", "2,1,2,0,1,1,300", "3,2,2,0,1,1,NA"]);
+    expect(readCensus(long, "NXA", "NO")).toEqual([["2026-10-01", 70], ["2026-11-01", 71.5]]);
+    expect(readCensus(file("per_idx,cat_idx,dt_idx,geo_idx,is_adj,val", ["2,1,1,1,1,8", "2,1,1,1,0,9"]), "MDM", "VS")).toEqual([["2026-11-01", 8]]);
+  });
+
+  it("refuses a Census file with another layout", () => {
+    expect(() => readCensus(file("per_idx,cat_idx,dt_idx,geo_idx,is_adj,val", []), "XYZ", "NO")).toThrow("XYZ is missing");
+    expect(() => readCensus(file("per_idx,cat_idx,region,val", []), "NXA", "NO")).toThrow("unknown columns");
+    expect(() => readCensus("<html></html>", "NXA", "NO")).toThrow("the file layout changed");
+  });
+
+  it("leaves out the weeks of jobless claims that are still blank", async () => {
+    const week = (day: string, claims: string, continued: string) => `<week>\n<weekEnded>${day}</weekEnded>\n<InitialClaims>\n<NSA>1</NSA>\n<SA>${claims}</SA>\n</InitialClaims>\n<ContinuedClaims>\n<SA>${continued}</SA>\n</ContinuedClaims>\n</week>`;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(week("11/28/2026", "181,000", "1,653,000") + week("12/05/2026", "&#160;", "1,665,000"))));
+    expect(await ORIGIN_FILES.ICSA()).toEqual([["2026-11-28", 181_000]]);
+  });
+
+  it("reads the months of an IMF price", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("TIME_PERIOD,OBS_VALUE\n2026-M11,28.425\n2026-M10,28.626\n")));
+    expect(await ORIGIN_FILES.PNGASEUUSDM()).toEqual([["2026-10-01", 28.626], ["2026-11-01", 28.425]]);
   });
 });

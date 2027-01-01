@@ -1,9 +1,10 @@
 import "server-only";
 import type { OriginId } from "@/lib/data/origins";
 import type { Observation } from "@/lib/types";
-import { fetchBytes, fetchJson, fetchText, HttpError, parseCsv } from "../http";
+import { fetchBytes, fetchJson, fetchText, HttpError, parseCsv, splitCsvLine } from "../http";
 import { fetchDbnomics } from "./feeds";
 import { serialToIso, sheetRows } from "../workbook";
+import { unzipFirst } from "../zip";
 
 type Table = Record<string, Observation[]>;
 
@@ -100,7 +101,66 @@ export async function fetchBls(): Promise<Table> {
   );
 }
 
+// --- U.S. Census Bureau --------------------------------------------------------------------------
+
+/**
+ * One seasonally adjusted U.S. series from a bulk file. The file opens with numbered lists of its
+ * categories, measures, places and months, and every row of numbers then points into those lists.
+ */
+export function readCensus(text: string, category: string, measure: string): Observation[] {
+  const part = (title: string) => {
+    const from = text.indexOf(`${title}\r\n`);
+    if (from < 0) throw new Error(`Census: no ${title}, the file layout changed`);
+    const rows = text.slice(text.indexOf("\n", from + title.length + 2) + 1);
+    return rows.slice(0, rows.search(/\n\s*\n|$(?![\s\S])/)).split("\n").map((row) => splitCsvLine(row));
+  };
+  const place = (title: string, code: string) => {
+    const row = part(title).find(([, name]) => name === code);
+    if (!row) throw new Error(`Census: ${code} is missing in ${title}`);
+    return row[0];
+  };
+  const months = new Map(part("TIME PERIODS").map(([index, name = ""]) => {
+    const [month, year] = name.trim().split("-");
+    return [index, `${year}-${String(MONTHS.findIndex((m) => m.startsWith(month.toLowerCase())) + 1).padStart(2, "0")}-01`];
+  }));
+  const rows = text.slice(text.lastIndexOf("per_idx,cat_idx")).split("\n");
+  // "et_idx" marks the margins of error, and some files have none.
+  const fixed: Record<string, string> = { cat_idx: place("CATEGORIES", category), dt_idx: place("DATA TYPES", measure), et_idx: "0", geo_idx: place("GEO LEVELS", "US"), is_adj: "1" };
+  const columns = rows[0].trim().split(",").slice(1, -1);
+  if (columns.some((name) => !(name in fixed))) throw new Error(`Census: unknown columns ${columns.join(", ")}`);
+  const wanted = `,${columns.map((name) => fixed[name]).join(",")},`;
+  return rows.flatMap((row) => {
+    const cut = row.indexOf(",");
+    const date = row.startsWith(wanted, cut) && months.get(row.slice(0, cut));
+    return date ? at(date, row.slice(cut + wanted.length)) : [];
+  });
+}
+
+const census = async (program: string, category: string, measure: string) =>
+  readCensus(unzipFirst(Buffer.from(await fetchBytes(`https://www.census.gov/econ_getzippedfile/?programCode=${program}`, {}, 15_000))).toString("latin1"), category, measure);
+
 // --- One file for one series ---------------------------------------------------------------------
+
+/** Daily spot prices of the Energy Information Administration. */
+const spot = async (file: string) =>
+  sheetRows<unknown[]>(await fetchBytes(`https://www.eia.gov/dnav/pet/hist_xls/${file}.xls`, {}, 15_000), "Data 1", { header: 1 })
+    .flatMap(([day, value]): Observation[] => (typeof day === "number" && typeof value === "number" ? [[serialToIso(day), value]] : []));
+
+/** Monthly commodity prices of the International Monetary Fund. */
+const commodity = async (code: string) =>
+  parseCsv(await fetchText(`https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.RES/PCPS/+/G001.${code}.USD.M`, { headers: { Accept: "application/vnd.sdmx.data+csv" } }, 15_000))
+    .flatMap((r) => (/^\d{4}-M\d{2}$/.test(r.TIME_PERIOD) ? at(`${r.TIME_PERIOD.replace("M", "")}-01`, r.OBS_VALUE) : []))
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+
+/** Every week since 1967 in the report of the Department of Labor. The newest weeks stay blank there until they are final. */
+async function joblessClaims(): Promise<Observation[]> {
+  const text = await fetchText("https://oui.doleta.gov/unemploy/wkclaims/report.asp", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `level=us&strtdate=1967&enddate=${new Date().getUTCFullYear()}&filetype=xml&submit=Submit`,
+  }, 15_000);
+  return [...text.matchAll(/<weekEnded>([\d/]+)<\/weekEnded>\s*<InitialClaims>(?:(?!<\/InitialClaims>)[\s\S])*?<SA>([\d,]+)<\/SA>/g)].flatMap(([, day, value]) => at(usDate(day), value.replace(/,/g, "")));
+}
 
 /** Rows of an uncertainty workbook: year, month, value. */
 async function policyIndex(file: string, column: string, sheet = 0): Promise<Observation[]> {
@@ -146,6 +206,13 @@ export const ORIGIN_FILES: Record<string, () => Promise<Observation[]>> = {
       return at(date, value);
     });
   },
+  RSAFS: () => census("MARTS", "44X72", "SM"),
+  NEWORDER: () => census("M3ADV", "NXA", "NO"),
+  PERMIT: () => census("RESCONST", "APERMITS", "TOTAL"),
+  PNGASEUUSDM: () => commodity("PNGASEU"),
+  ICSA: joblessClaims,
+  DCOILBRENTEU: () => spot("RBRTEd"),
+  DCOILWTICO: () => spot("RWTCd"),
   USEPUINDXM: () => policyIndex("US_Policy_Uncertainty_Data.xlsx", "Three_Component_Index", 1),
   GEPUCURRENT: () => policyIndex("Global_Policy_Uncertainty_Data.xlsx", "GEPU_current"),
   EUEPUINDXM: () => policyIndex("Europe_Policy_Uncertainty_Data.xlsx", "European_News_Index"),

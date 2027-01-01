@@ -8,6 +8,7 @@ import type { SourceRef } from "@/lib/types";
 const TREASURY: SourceRef = { name: "U.S. Treasury", url: "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve" };
 const BLS: SourceRef = { name: "U.S. Bureau of Labor Statistics", url: "https://www.bls.gov/data/" };
 const INDEED: SourceRef = { name: "Indeed Hiring Lab", url: "https://github.com/hiring-lab/job_postings_tracker" };
+const EIA: SourceRef = { name: "U.S. Energy Information Administration", url: "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm" };
 const POLICY: SourceRef = { name: "Economic Policy Uncertainty", url: "https://www.policyuncertainty.com/" };
 
 export const ORIGINS = {
@@ -27,6 +28,13 @@ export const ORIGINS = {
   WEI: { name: "Federal Reserve Bank of Dallas", url: "https://www.dallasfed.org/research/wei" },
   IHLIDXUS: INDEED,
   IHLIDXUSTPSOFTDEVE: INDEED,
+  RSAFS: { name: "U.S. Census Bureau", url: "https://www.census.gov/retail/sales.html" },
+  NEWORDER: { name: "U.S. Census Bureau", url: "https://www.census.gov/manufacturing/m3/index.html" },
+  PERMIT: { name: "U.S. Census Bureau", url: "https://www.census.gov/construction/nrc/index.html" },
+  PNGASEUUSDM: { name: "International Monetary Fund", url: "https://data.imf.org/en/datasets/IMF.RES:PCPS" },
+  ICSA: { name: "U.S. Department of Labor", url: "https://oui.doleta.gov/unemploy/claims.asp" },
+  DCOILBRENTEU: EIA,
+  DCOILWTICO: EIA,
   USEPUINDXM: POLICY,
   GEPUCURRENT: POLICY,
   EUEPUINDXM: POLICY,

@@ -14,6 +14,6 @@ export async function GET(req: NextRequest) {
 
   const results = await Promise.all(warmSeries().map(async ({ id, spec }) => [id, spec && (await resolveSeries(spec))] as const));
   const pulse = await loadPulse().then(() => true, () => false);
-  const failed = results.filter(([, r]) => !r || r.error || r.stale).map(([id]) => id);
+  const failed = results.filter(([, r]) => !r || r.error || r.stale).map(([id, r]) => `${id}${r?.observations.length ? ` ${r.observations.at(-1)![0]}` : ""}${r?.error ? `: ${r.error}` : ""}`);
   return report("series", { ok: failed.length === 0 && pulse, loaded: results.length - failed.length, failed });
 }
