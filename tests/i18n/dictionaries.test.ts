@@ -1,3 +1,5 @@
+import { INDICATORS } from "@/workspaces/world-statistics/config/indicators";
+import { AI_COMPANIES, MARKET_COMPANIES } from "@/workspaces/world-statistics/config/universes";
 import { describe, expect, it } from "vitest";
 import { allSeries } from "@/lib/data/registry";
 import en from "@/shared/i18n/en.json";
@@ -40,5 +42,21 @@ describe("series dictionary", () => {
   it("has both languages for every entry", () => {
     expect(Object.keys(seriesRu)).toEqual(Object.keys(seriesUk));
     for (const [key, text] of [...Object.entries(seriesUk), ...Object.entries(seriesRu)]) expect(text.trim(), key).not.toBe("");
+  });
+});
+
+describe("labels of indicators and companies", () => {
+  /** Units in the codes of Eurostat, which are asked for and never shown. */
+  const CODE = /^[A-Z]{2,3}(_[A-Z]+)*$/;
+  const shown = new Set<string>();
+  const collect = (value: unknown, key = ""): void => {
+    if (Array.isArray(value)) value.forEach((v) => collect(v, key));
+    else if (value && typeof value === "object") Object.entries(value).forEach(([k, v]) => collect(v, k));
+    else if (typeof value === "string" && ["label", "unit", "geography", "note", "listingNote"].includes(key) && !NAMES.has(value) && !CODE.test(value)) shown.add(value);
+  };
+  collect([INDICATORS, MARKET_COMPANIES, AI_COMPANIES]);
+
+  it.each([["uk", seriesUk], ["ru", seriesRu]] as const)("are all translated into %s", (_, words) => {
+    expect([...shown].filter((text) => !(text in words))).toEqual([]);
   });
 });
