@@ -12,7 +12,8 @@ export function PageHeader({ emoji, title, state, children }: { emoji: string; t
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
       <div className="flex min-w-0 flex-1 basis-80 flex-wrap items-center gap-x-3 gap-y-1.5 short:basis-0">
         <h1 className="flex items-center gap-2.5 text-lg font-semibold leading-tight tracking-tight sm:text-xl"><EmojiTile emoji={emoji} size="sm" />{title}</h1>
-        {state && <div className={`max-sm:w-full ${children ? "short:hidden" : ""}`}>{state}</div>}
+        {/* It claims the same width before and after the verdict has arrived, so the page below never moves. */}
+        {state && <div className={`max-sm:w-full sm:grow sm:basis-84 ${children ? "short:hidden" : ""}`}>{state}</div>}
       </div>
       {children && <div className="flex max-w-full items-center gap-2">{children}</div>}
     </header>

@@ -224,8 +224,8 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
   const main = lines.filter((l) => l.unit === lines[0].unit || (comparing && def.price));
   const others = lines.filter((l) => !main.includes(l));
 
-  // "Euro area", "G20" or "OECD" is more exact than the button that was pressed.
-  const areas = [...new Set(series.map((s) => s.geography))];
+  // "Euro area", "G20" or "OECD" is more exact than the button that was pressed. Known before the figures, so the title never grows.
+  const areas = [...new Set(def.regions[region]?.map((s) => s.geography))];
   const regionName = !comparing && areas.length === 1 ? ts(areas[0]) : t(`region.${region}` as DictKey);
   const title = comparing ? (def.compareTitle ? tl(def.compareTitle) : t("compareRegions")) : regionName;
 

@@ -54,6 +54,17 @@ const main = (page) => page.locator("main").innerText();
 /** The big number over the main chart. */
 const reading = async (page) => (await page.locator("main .text-3xl, main .text-2xl").first().innerText()).trim();
 
+/** How much of the page jumped while it loaded. Up to 0.1 counts as good. */
+const jumped = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let sum = 0;
+        new PerformanceObserver((list) => list.getEntries().forEach((e) => e.hadRecentInput || (sum += e.value))).observe({ type: "layout-shift", buffered: true });
+        setTimeout(() => resolve(sum), 100);
+      }),
+  );
+
 async function links(path, scope) {
   const page = await open(path);
   const found = await page.locator(scope).evaluateAll((list) => list.map((a) => a.getAttribute("href")));
@@ -85,6 +96,8 @@ async function visit(path, options) {
   check(!/\bundefined\b|\bNaN\b|\[object/.test(seen.text), name, "shows undefined or NaN");
   check(!/FRED® API|did not answer|older copies/.test(seen.text), name, "shows service notes outside the hints");
   check(page.errors.length === 0, name, page.errors[0]);
+  const jump = await jumped(page);
+  check(jump <= 0.1, name, `jumps by ${jump.toFixed(2)} while it loads`);
   check(seen.unused.length === 0 && twice.length === 0, name, `asks for nothing with ${seen.unused}, asks twice for ${twice}`);
   if (!LISTS.some((list) => path.endsWith(list))) {
     const screen = SIZES[options.size][1];

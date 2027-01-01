@@ -25,7 +25,7 @@ export function VacanciesSection() {
   const state = useApi<AdsResponse>(`/api/sweden/ads?area=${area}`);
   return (
     <div className="grid items-start gap-3 sm:gap-4 xl:grid-cols-2 xl:grid-rows-[auto_minmax(0,1fr)]">
-      <DataGate state={state} skeleton={<div className={COLUMN}>{["h-[21rem]", "h-[24.5rem]", "h-[17rem]"].map((height) => <Skeleton key={height} className={`w-full rounded-2xl ${height}`} />)}</div>}>
+      <DataGate state={state} skeleton={<div className={COLUMN}>{CARDS.map((size) => <Skeleton key={size} className={`w-full rounded-2xl ${size}`} />)}</div>}>
         {(data) => <Demand data={data} />}
       </DataGate>
       <Latest />
@@ -35,6 +35,8 @@ export function VacanciesSection() {
 }
 
 const COLUMN = "grid gap-3 sm:gap-4 md:max-xl:grid-cols-2";
+/** As tall as the cards that follow: five rows on a phone, all of them elsewhere, and higher rows where a finger picks them. */
+const CARDS = ["max-sm:h-[19.8rem] h-[21.7rem] sm:pointer-coarse:h-[35.5rem]", "max-sm:h-[19.9rem] h-[25.4rem] sm:pointer-coarse:h-[35.6rem]", "max-sm:h-[21.5rem] h-[17.9rem] sm:pointer-coarse:h-[24.1rem] md:max-xl:col-span-2"];
 const LIST = "ads";
 
 /** The list stands beside the filters on a wide screen. Where it is further down, a choice brings it into view. */

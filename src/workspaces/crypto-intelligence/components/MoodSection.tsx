@@ -29,7 +29,7 @@ export function MoodSection() {
       <DataGate state={state} skeleton={<><Skeleton className="card-hero w-full rounded-2xl" /><Skeleton className="mt-3 h-44 w-full rounded-2xl sm:mt-4 sm:h-[4.95rem]" /></>}>{(data) => <Fear data={data} bar={bar} />}</DataGate>
       {shown && <Funding rows={shown.funding} />}
       <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {shown && <Swings data={shown} />}
+        {shown ? <Swings data={shown} /> : state.loading && <Skeleton className="h-[29.4rem] w-full rounded-2xl sm:h-[25rem] md:max-xl:col-span-2" />}
         <Money period={period} />
       </div>
     </>
@@ -134,7 +134,7 @@ function MoneyCard({ card, series, failed, retry, period }: { card: (typeof MONE
   const line = useMemo((): LineSeries[] => [{ name: t(card.title), unit: ts(series?.unit ?? ""), frequency: "D", points }], [t, ts, card, series, points]);
   return (
     <Card>
-      <CardHeader title={<><Emoji>{card.emoji}</Emoji>{t(card.title)}</>} info={t(card.hint)} right={points.length > 0 && <span className="text-lg font-semibold tabular-nums">{fmtUsd(points.at(-1)![1] * 1e9, lang)}</span>} />
+      <CardHeader title={<><Emoji>{card.emoji}</Emoji>{t(card.title)}</>} info={t(card.hint)} right={points.length > 0 ? <span className="text-lg font-semibold tabular-nums">{fmtUsd(points.at(-1)![1] * 1e9, lang)}</span> : !failed && !series && <Skeleton className="h-7 w-20" />} />
       <div className="p-3 sm:px-4">
         {points.length > 1 && series ? (
           <>
@@ -144,7 +144,7 @@ function MoneyCard({ card, series, failed, retry, period }: { card: (typeof MONE
         ) : failed || series ? (
           <Notice tone="error">{t("error")} <button type="button" className="underline" onClick={retry}>{t("retry")}</button></Notice>
         ) : (
-          <Skeleton className="h-[17rem] w-full" />
+          <Skeleton className="h-[17.75rem] w-full" />
         )}
       </div>
     </Card>
