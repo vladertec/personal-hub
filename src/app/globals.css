@@ -2,6 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant short (@media (max-height: 30rem));
+@custom-variant roomy (@media (min-width: 120rem) and (min-height: 75rem));
 
 /* Dark blue is the default. `html.light` switches to the light palette. */
 :root {

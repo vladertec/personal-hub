@@ -191,7 +191,7 @@ function Professions() {
                   })}
                 </tbody>
               </table>
-              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 pointer-coarse:gap-y-3">
                 <Source name="Arbetsförmedlingen, Yrkesbarometern" url="https://arbetsformedlingen.se/for-arbetssokande/vilket-yrke-passar-dig/hitta-yrken" />
                 <Source {...PLATSBANKEN} />
                 <Source name="Statistics Sweden (SCB)" url="https://www.statistikdatabasen.scb.se/pxweb/en/ssd/START__AM__AM0110__AM0110A/" />

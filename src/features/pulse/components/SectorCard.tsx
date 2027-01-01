@@ -47,7 +47,7 @@ export function SectorCard({ view, series }: { view: SectorView; series: Record<
           const meta = series[h.id];
           if (!meta) return null;
           return (
-            <span key={h.id} className="grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-center gap-3">
+            <span key={h.id} className="grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-center gap-3 roomy:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] roomy:[&>svg]:h-20!">
               <span className="min-w-0">
                 <span className="line-clamp-2 text-[13px] leading-snug">{nameOf(h.id, tr)}</span>
                 <span className="block truncate text-[11px] text-faint">{fmtDate(h.date, meta.frequency, lang)}{!isScale(meta.unit) && ` · ${ts(meta.unit)}`}</span>
@@ -68,7 +68,7 @@ export function SectorCard({ view, series }: { view: SectorView; series: Record<
 export function SectorCardsSkeleton({ count }: { count: number }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-busy>
-      {Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-52 w-full rounded-2xl" />)}
+      {Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-52 w-full rounded-2xl roomy:h-68" />)}
     </div>
   );
 }

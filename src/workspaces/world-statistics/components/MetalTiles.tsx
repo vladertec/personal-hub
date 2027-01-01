@@ -12,6 +12,9 @@ import type { IndicatorResponse } from "@/lib/types";
 import { getIndicator } from "../config/indicators";
 import { METAL_GROUPS, METAL_KEYS } from "../config/indicators.metals";
 
+/** Letters this small need more contrast than the line of the metal has. */
+const SIGN = { color: "color-mix(in srgb, var(--tone) 45%, var(--text))" };
+
 /** Every metal with its price and the change over a year. A tile opens the metal in the main chart. */
 export function MetalTiles({ active, onSelect }: { active: string; onSelect: (key: string) => void }) {
   const { t, tl, ts, lang } = useT();
@@ -33,7 +36,7 @@ export function MetalTiles({ active, onSelect }: { active: string; onSelect: (ke
           }`}
         >
           <span className="flex w-full items-center gap-1.5 text-[13px] font-medium">
-            <span aria-hidden className="tile grid h-5 w-6 shrink-0 place-items-center rounded text-[11px] font-semibold">{sign}</span>
+            <span aria-hidden style={SIGN} className="tile grid h-5 w-6 shrink-0 place-items-center rounded text-[11px] font-semibold">{sign}</span>
             <span className="truncate">{tl(getIndicator(key)!.title)}</span>
           </span>
           {s && last ? (
