@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { runWithFresh } from "@/lib/server/cache";
 import { locked } from "@/lib/server/door";
-import { cacheHeaders } from "@/lib/server/headers";
+import { cacheHeaders, noAnswer } from "@/lib/server/headers";
 import { getBoard } from "@/workspaces/benchmarks/services/board";
 
 export const maxDuration = 60;
@@ -15,6 +15,6 @@ export async function GET(req: NextRequest) {
     const board = await runWithFresh(fresh, getBoard);
     return NextResponse.json(board, { headers: cacheHeaders(fresh, board.stale, 1800) });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+    return noAnswer(err);
   }
 }

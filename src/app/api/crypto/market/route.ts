@@ -3,7 +3,7 @@ import { runWithFresh } from "@/lib/server/cache";
 import { locked } from "@/lib/server/door";
 import { isCryptoPeriod } from "@/workspaces/crypto-intelligence/domain/periods";
 import { getMarket } from "@/workspaces/crypto-intelligence/services/market";
-import { cacheHeaders } from "@/lib/server/headers";
+import { cacheHeaders, noAnswer } from "@/lib/server/headers";
 
 export const maxDuration = 30;
 
@@ -20,6 +20,6 @@ export async function GET(req: NextRequest) {
     const body = await runWithFresh(fresh, () => getMarket({ period, pad }));
     return NextResponse.json(body, { headers: cacheHeaders(fresh, body.stale, 60, 600) });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+    return noAnswer(err);
   }
 }

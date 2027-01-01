@@ -1,4 +1,5 @@
 import "server-only";
+import { NextResponse } from "next/server";
 import { refreshMs } from "@/lib/freshness";
 import type { SeriesResult } from "@/lib/types";
 
@@ -26,4 +27,10 @@ export function cacheHeaders(fresh: boolean, degraded: boolean, seconds: number,
 export function responseHeaders(series: SeriesResult[], fresh: boolean): Record<string, string> {
   const degraded = series.length === 0 || series.some((s) => s.error || s.stale);
   return cacheHeaders(fresh, degraded, degraded ? 60 : Math.round(Math.min(...series.map((s) => refreshMs(s.frequency))) / 4000), DAY);
+}
+
+/** No source and no older copy. What went wrong inside is for the log, not for the page. */
+export function noAnswer(err: unknown): NextResponse {
+  console.error(err instanceof Error ? err.message : String(err));
+  return NextResponse.json({ error: "No source answers" }, { status: 502, headers: { "Cache-Control": "no-store" } });
 }

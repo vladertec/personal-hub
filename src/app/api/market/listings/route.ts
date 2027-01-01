@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isRegion } from "@/lib/regions";
 import { runWithFresh } from "@/lib/server/cache";
 import { locked } from "@/lib/server/door";
-import { cacheHeaders, keep } from "@/lib/server/headers";
+import { cacheHeaders, keep, noAnswer } from "@/lib/server/headers";
 import { getListings } from "@/workspaces/world-statistics/services/listings";
 
 // The answer takes seconds. The rest is for a slow exchange that finishes loading behind it.
@@ -23,6 +23,6 @@ export async function GET(req: NextRequest) {
     const headers = !fresh && (body.partial || !body.ranked) ? keep(20) : cacheHeaders(fresh, false, 86_400, 86_400);
     return NextResponse.json({ ...body, companies: body.companies.slice(0, top) }, { headers });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+    return noAnswer(err);
   }
 }

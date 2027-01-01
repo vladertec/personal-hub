@@ -4,7 +4,7 @@ import { isRegion } from "@/lib/regions";
 import type { PeriodId } from "@/lib/types";
 import { runWithFresh } from "@/lib/server/cache";
 import { locked } from "@/lib/server/door";
-import { cacheHeaders } from "@/lib/server/headers";
+import { cacheHeaders, noAnswer } from "@/lib/server/headers";
 import { getAiCompanies } from "@/workspaces/world-statistics/services/market";
 
 export const maxDuration = 30;
@@ -26,6 +26,6 @@ export async function GET(req: NextRequest) {
     const degraded = body.stale || body.limited || body.missing.length > 0;
     return NextResponse.json(body, { headers: cacheHeaders(fresh, degraded, 900, 86_400) });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+    return noAnswer(err);
   }
 }

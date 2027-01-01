@@ -15,9 +15,14 @@ export async function GET(req: NextRequest) {
   if (refused) return refused;
 
   const counts: Record<string, number> = {};
+  const failed: string[] = [];
   for (const { id } of REGIONS) {
-    const list = await getListings(id, true);
-    counts[id] = list.companies.length;
+    try {
+      counts[id] = (await getListings(id, true)).companies.length;
+    } catch (error) {
+      // One exchange that does not answer must not cost the others their list.
+      failed.push(`${id}: ${error instanceof Error ? error.message : error}`);
+    }
   }
-  return report("listings", { ok: true, counts });
+  return report("listings", { ok: failed.length === 0, counts, failed });
 }
