@@ -4,7 +4,7 @@ import { NavLink } from "@/components/NavLink";
 import { LineChart } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { DataGate } from "@/components/DataGate";
-import { SourceLine } from "@/components/SourceLine";
+import { SourceLine, SourceNotes } from "@/components/SourceLine";
 import { toneStyle, type Tone } from "@/components/tones";
 import { Card, CardHeader, Change, Skeleton } from "@/components/ui";
 import { fmtDate, fmtNumber, fmtPct, fmtWhole } from "@/lib/format";
@@ -48,7 +48,7 @@ function NewAds({ data }: { data: SeriesBatchResponse }) {
   const change = againstYearAgo(points, 3);
   return (
     <Card className="appear flex min-w-0 flex-col">
-      <CardHeader title={t("se.ads")} info={t("se.adsInfo")} />
+      <CardHeader title={t("se.ads")} info={<><p>{t("se.adsInfo")}</p><SourceNotes series={[series]} /></>} />
       <div className="flex flex-1 flex-col gap-3 p-3 sm:px-4">
         {last && (
           <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -193,7 +193,7 @@ function Professions() {
               </table>
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
                 <Source name="Arbetsförmedlingen, Yrkesbarometern" url="https://arbetsformedlingen.se/for-arbetssokande/vilket-yrke-passar-dig/hitta-yrken" />
-                <Source {...PLATSBANKEN} at={ads?.fetchedAt} />
+                <Source {...PLATSBANKEN} />
                 <Source name="Statistics Sweden (SCB)" url="https://www.statistikdatabasen.scb.se/pxweb/en/ssd/START__AM__AM0110__AM0110A/" />
               </div>
             </div>
@@ -210,7 +210,7 @@ function Labour({ data }: { data: SeriesBatchResponse }) {
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader title={t("se.jobless")} info={t("se.joblessInfo")} />
+        <CardHeader title={t("se.jobless")} info={<><p>{t("se.joblessInfo")}</p><SourceNotes series={[county, country]} /></>} />
         <div className="space-y-3 p-3 sm:px-4">
           <LineChart
             height={260}
@@ -220,14 +220,14 @@ function Labour({ data }: { data: SeriesBatchResponse }) {
               { name: t("se.area.sweden"), unit: ts(country.unit), frequency: "Q", points: since(country.observations), ink: "yellow" },
             ]}
           />
-          <SourceLine series={[county, country]} notes={false} />
+          <SourceLine series={[county, country]} />
         </div>
       </Card>
       <Card>
-        <CardHeader title={t("se.notices")} info={t("se.noticesInfo")} />
+        <CardHeader title={t("se.notices")} info={<><p>{t("se.noticesInfo")}</p><SourceNotes series={[notices]} /></>} />
         <div className="space-y-3 p-3 sm:px-4">
           <LineChart height={288} tone="risk" label={t("se.notices")} series={[{ name: t("se.notices"), unit: t("se.noticesUnit"), frequency: "M", points: since(trailingSum(notices.observations)) }]} />
-          <SourceLine series={[notices]} notes={false} />
+          <SourceLine series={[notices]} />
         </div>
       </Card>
     </div>

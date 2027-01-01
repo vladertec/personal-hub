@@ -9,7 +9,7 @@ import { Treemap, type TreemapGroup } from "@/components/charts/Treemap";
 import { InfoTip } from "@/components/InfoTip";
 import { Card, Change, Notice, Segmented, Skeleton, Spinner } from "@/components/ui";
 import { groupReturn } from "@/lib/basket";
-import { fmtDateTime, fmtPct, staleText } from "@/lib/format";
+import { fmtPct, staleText } from "@/lib/format";
 import { useApi, useViewState } from "@/lib/hooks";
 import { useT } from "@/lib/settings";
 import type { MarketItem, MarketResponse, PeriodId } from "@/lib/types";
@@ -49,7 +49,6 @@ export function MarketSection({ section }: { section: SectionDef }) {
   const { quoteOf, request } = wide;
   const series = useMemo(() => (isAi ? (aiShown?.series ?? {}) : wide.series), [isAi, aiShown, wide.series]);
   const missing = isAi ? (aiShown?.missing ?? []) : wide.missing;
-  const fetchedAt = isAi ? aiShown?.fetchedAt : wide.fetchedAt;
   const stale = isAi ? !!aiShown?.stale : wide.stale;
   const ready = isAi ? !!aiShown : wide.ready;
   const loading = isAi ? ai.loading : wide.loadingList;
@@ -185,9 +184,8 @@ export function MarketSection({ section }: { section: SectionDef }) {
       {ready && <HeatmapPager shown={items.length} total={isAi ? all.length : wide.total} onMore={more} />}
       {ready && !nothing && (
         <p className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-3 text-xs text-muted sm:px-4">
-          <span>Yahoo Finance{fetchedAt && `, ${fmtDateTime(fetchedAt, lang)}`}</span>
+          <span>Yahoo Finance</span>
           {items.some((i) => i.partial) && <span>* {t("partialPeriod")}</span>}
-          {missing.length > 0 && !loadingQuotes && <span className="text-warn">{missing.length > 8 ? t("noPeriodReturn", { n: missing.length }) : t("missingSymbols", { list: missing.join(", ") })}</span>}
         </p>
       )}
       {selectedItem && <CompanyDrawer item={selectedItem} points={series[selectedItem.symbol] ?? []} period={period} onClose={() => select(undefined)} />}

@@ -9,7 +9,7 @@ import { LineChart, type LineSeries } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { InfoTip } from "@/components/InfoTip";
 import { SeriesTable } from "@/components/SeriesTable";
-import { FreshnessBadge, SourceLine } from "@/components/SourceLine";
+import { FreshnessBadge, SourceLine, SourceNotes } from "@/components/SourceLine";
 import { Card, Change, Emoji, Notice, Segmented, Skeleton } from "@/components/ui";
 import { fmtDate, fmtPct, fmtReading, fmtShort } from "@/lib/format";
 import { fetchDashboard } from "@/lib/data/load";
@@ -240,7 +240,6 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
     const rows = full ? Object.values(full.series) : series;
     downloadText(`${def.key}-${comparing ? "compare" : region}.csv`, toCsv(rows.map((s) => ({ name: s.label, unit: s.unit, points: s.observations }))));
   };
-  const notes = comparing ? [] : [...new Set(series.flatMap((s) => s.note ?? []))];
 
   return (
     <Card className="flex h-full flex-col">
@@ -249,7 +248,7 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
         <h2 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug sm:text-base">
           {tl(def.title)}{" "}
           <span className="before-tip ml-1 whitespace-nowrap font-normal text-muted">{!comparing && <Emoji>{flagOf(region)}</Emoji>}{title}</span>
-          <span className="tip-inline"><InfoTip><p>{tl(plain.text)}</p>{notes.map((note) => <p key={note} className="text-muted">{ts(note)}</p>)}</InfoTip></span>
+          <span className="tip-inline"><InfoTip><p>{tl(plain.text)}</p>{!comparing && <SourceNotes series={series} />}</InfoTip></span>
         </h2>
         {series.length > 0 && (
           <button type="button" onClick={() => void saveCsv()} disabled={saving === "busy"} aria-label={t("downloadCsv")} title={t("downloadCsv")} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-panel-2 hover:text-text max-sm:hidden pointer-coarse:h-10 pointer-coarse:w-10">
@@ -313,7 +312,7 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
           </div>
         )}
         {/* A comparison has a source per country. One line each would be a list nobody reads. */}
-        {series.length > 0 && <SourceLine series={comparing ? series.slice(0, 1) : series} notes={false} className="mt-auto" />}
+        {series.length > 0 && <SourceLine series={comparing ? series.slice(0, 1) : series} className="mt-auto" />}
       </div>
     </Card>
   );

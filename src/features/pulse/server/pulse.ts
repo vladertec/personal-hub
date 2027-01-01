@@ -8,10 +8,9 @@ import type { Observation, SeriesResult } from "@/lib/types";
 import { INDICATORS } from "../config/indicators";
 import { PULSE_SERIES, SECTORS } from "../config/sectors";
 import { WARNING_RULES } from "../config/warnings";
-import { leadingSigns } from "../domain/leading";
 import { pulseOf } from "../domain/pulse";
 import type { Highlight, PulseResponse } from "../domain/pulseResponse";
-import { countWarnings, evaluate } from "../domain/warnings";
+import { evaluate } from "../domain/warnings";
 import { weekly } from "../domain/weekly";
 
 const SPARK_POINTS = 24;
@@ -38,17 +37,13 @@ export function buildPulse(series: Record<string, SeriesResult>, today: string):
   const byWeek = Object.fromEntries(INDICATORS.flatMap(({ id }) => (series[id] ? [[id, weekly(series[id])]] : [])));
   const warnings = WARNING_RULES.map((rule) => evaluate(rule, byWeek[rule.series]));
   const withData = Object.entries(series).filter(([, s]) => s.observations.length > 0);
-  const copies = withData.filter(([, s]) => s.stale).map(([, s]) => s.fetchedAt).sort();
   return {
     builtAt: new Date().toISOString(),
-    copies: copies.length ? { count: copies.length, total: withData.length, since: copies[0] } : null,
     sectors: SECTORS.map((sector) => ({
       ...pulseOf(sector, series, today),
-      warnings: countWarnings(sector.id, warnings),
       highlights: sector.highlights.flatMap((id) => highlight(id, series[id]) ?? []),
     })),
     warnings,
-    leading: leadingSigns(INDICATORS, byWeek, today),
     series: Object.fromEntries(withData.map(([id, s]) => [id, { unit: s.unit, frequency: s.frequency }])),
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { CornerRightDown, CornerRightUp, type LucideIcon, Minus, MoveRight, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
+import { CornerRightDown, CornerRightUp, type LucideIcon, Minus, MoveRight, TrendingDown, TrendingUp } from "lucide-react";
 import { useT } from "@/lib/settings";
 import type { PulseState } from "../domain/pulse";
 
@@ -21,18 +21,6 @@ export function StateBadge({ state }: { state: PulseState }) {
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${className}`}>
       <Icon size={13} strokeWidth={2.2} className="shrink-0" aria-hidden />
       {t(`pulse.state.${state}`)}
-    </span>
-  );
-}
-
-export function WarningChip({ count }: { count: number }) {
-  const { t } = useT();
-  if (count === 0) return null;
-  return (
-    <span title={t("pulse.warnings", { n: count })} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warn/10 px-2 py-0.5 text-xs font-medium tabular-nums text-warn">
-      <TriangleAlert size={12} strokeWidth={2.2} aria-hidden />
-      <span className="sr-only">{t("pulse.warnings", { n: count })}</span>
-      <span aria-hidden>{count}</span>
     </span>
   );
 }

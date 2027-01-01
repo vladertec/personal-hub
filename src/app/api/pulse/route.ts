@@ -7,7 +7,7 @@ import { cacheHeaders } from "@/lib/server/headers";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-/** Sector verdicts, warnings and leading signs, calculated from the hub's own series. */
+/** Sector verdicts and warnings, calculated from the hub's own series. */
 export async function GET(req: NextRequest) {
   const refused = await locked(req);
   if (refused) return refused;

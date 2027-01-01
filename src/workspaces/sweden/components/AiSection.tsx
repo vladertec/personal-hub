@@ -2,7 +2,7 @@
 
 import { LineChart } from "@/components/charts/LineChart";
 import { DataGate } from "@/components/DataGate";
-import { SourceLine } from "@/components/SourceLine";
+import { SourceLine, SourceNotes } from "@/components/SourceLine";
 import { Card, CardHeader, Skeleton } from "@/components/ui";
 import { fmtDate, fmtWhole } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -42,7 +42,7 @@ function Share({ data }: { data: SeriesBatchResponse }) {
   const before = points.at(-13);
   return (
     <Card className="appear flex min-w-0 flex-col">
-      <CardHeader title={t("se.aiShare")} info={t("se.aiShareInfo")} />
+      <CardHeader title={t("se.aiShare")} info={<><p>{t("se.aiShareInfo")}</p><SourceNotes series={[chosen]} /></>} />
       <div className="flex flex-1 flex-col gap-3 p-3 sm:px-4">
         {last && (
           <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -65,7 +65,7 @@ function Roles({ data }: { data: AdsResponse }) {
       <CardHeader title={t("se.aiRoles")} info={t("se.aiRolesInfo")} />
       <div className="space-y-3 p-2 sm:px-3">
         <Bars label={t("se.aiRoles")} items={rows.map((r) => ({ id: r.id, label: tl(r.title), value: r.share, text: `${fmtWhole(r.share, lang)}%` }))} />
-        <div className="px-1.5"><Source {...PLATSBANKEN} at={data.fetchedAt} /></div>
+        <div className="px-1.5"><Source {...PLATSBANKEN} /></div>
       </div>
     </Card>
   );
@@ -79,7 +79,7 @@ function Topics({ data }: { data: AdsResponse }) {
       <CardHeader title={t("se.aiTopics")} info={t("se.aiTopicsInfo")} />
       <div className="space-y-3 p-2 sm:px-3">
         <Bars label={t("se.aiTopics")} items={rows.map((x) => ({ id: x.id, label: tl(x.title), value: x.open, text: fmtWhole(x.open, lang) }))} />
-        <div className="px-1.5"><Source {...PLATSBANKEN} at={data.fetchedAt} /></div>
+        <div className="px-1.5"><Source {...PLATSBANKEN} /></div>
       </div>
     </Card>
   );

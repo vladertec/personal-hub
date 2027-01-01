@@ -83,7 +83,7 @@ function Shapes({ board, models }: { board: Board; models: Model[] }) {
           axes={SCORED.map((id) => ({ id, label: tl(area(id).title) }))}
           series={models.map((m) => ({ id: m.id, name: m.name, color: shadeOf(models, m), values: of(m).map((s) => s?.value ?? null), thin: of(m).map((s) => !!s && s.coverage < SOLID) }))}
         /></div>
-        <p className="text-xs text-muted">○ {t("bm.thinInfo")}</p>
+        {models.some((m) => of(m).some((s) => s && s.coverage < SOLID)) && <p className="text-xs text-muted">○ {t("bm.thinInfo")}</p>}
       </div>
     </Card>
   );

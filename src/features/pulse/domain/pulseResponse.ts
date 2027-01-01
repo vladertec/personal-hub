@@ -1,6 +1,5 @@
 import type { Frequency, Observation } from "@/lib/types";
 import type { SectorId } from "../config/sectors";
-import type { LeadingSign } from "./leading";
 import type { Pulse } from "./pulse";
 import type { WarningState } from "./warnings";
 
@@ -17,7 +16,6 @@ export interface Highlight {
 
 export interface SectorView extends Omit<Pulse, "id"> {
   id: SectorId;
-  warnings: { on: number; known: number };
   highlights: Highlight[];
 }
 
@@ -30,10 +28,7 @@ export interface SeriesMeta {
 /** Everything the overview and the page headers show, calculated once on the server. */
 export interface PulseResponse {
   builtAt: string;
-  /** How many of the series came from the last good copy, because their source did not answer, and the date of the oldest one. */
-  copies: { count: number; total: number; since: string } | null;
   sectors: SectorView[];
   warnings: WarningState[];
-  leading: LeadingSign[];
   series: Record<string, SeriesMeta>;
 }

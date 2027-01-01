@@ -117,13 +117,20 @@ function TestCard({ board, test, list, tests, onPick }: { board: Board; test: Be
         </label>
       </div>
       <div className="space-y-3 p-3 pt-2 sm:px-4">
-        <p className="copy max-w-3xl text-[13px]">{tl(test.what)} <span className="text-muted">{tl(test.why)}</span></p>
+        <div className="copy max-w-3xl text-[13px]">
+          <span className="before-tip">{tl(test.what)} <span className="text-muted short:hidden">{tl(test.why)}</span></span>
+          <span className="tip-inline">
+            <InfoTip>
+              <p>{t(harnessKey(test) as "bm.harness.same")}. {test.conditions && tl(test.conditions)} {missing.length > 0 && shown.length > 0 && t("bm.missingCompany", { names: missing.join(", ") })}</p>
+              <p className="text-muted">{t("bm.modelsTested", { n: all })}{test.by && test.by !== source(test.source).name && `. ${t("bm.testBy", { name: test.by })}`}</p>
+            </InfoTip>
+          </span>
+        </div>
         {old.length > list.length && <Notice>{t("bm.olderOnly")}</Notice>}
         {atCeiling(test, shown) && <Notice tone="warn">{t("bm.ceiling")}</Notice>}
         {rows.length > 0 ? <Ranking key={test.id} unit={test.unit} label={test.name} rows={rows} limit={10} /> : <Notice>{t("bm.naInfo")}</Notice>}
-        <div className="space-y-1 text-xs text-muted">
-          <p className="copy">{t(harnessKey(test) as "bm.harness.same")}. {test.conditions && tl(test.conditions)} {missing.length > 0 && shown.length > 0 && t("bm.missingCompany", { names: missing.join(", ") })}</p>
-          <p className="flex flex-wrap gap-x-3">{test.by && test.by !== source(test.source).name && <span>{t("bm.testBy", { name: test.by })}</span>}<span>{t("bm.modelsTested", { n: all })}</span><a href={test.url} target="_blank" rel="noreferrer" className="text-accent hover:underline xl:hidden">{test.name} ↗</a></p>
+        <div className="flex flex-wrap items-center gap-x-4 text-xs">
+          <a href={test.url} target="_blank" rel="noreferrer" className="text-accent hover:underline xl:hidden">{test.name} ↗</a>
           <Sources board={board} ids={[test.source]} />
         </div>
       </div>

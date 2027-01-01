@@ -20,11 +20,11 @@ export function LuxurySection() {
       indicator="luxury_companies"
       title={t("lux.shares.all")}
       windows={WINDOWS}
-      aside={() => (
+      links={
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {LINKS.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">{l.label}<ArrowUpRight size={12} aria-hidden /></a>)}
         </p>
-      )}
+      }
     />
   );
 }

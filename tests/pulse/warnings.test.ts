@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WarningRule } from "@/features/pulse/config/warnings";
-import { countWarnings, evaluate } from "@/features/pulse/domain/warnings";
+import { evaluate } from "@/features/pulse/domain/warnings";
 import { weekly, weekStart } from "@/features/pulse/domain/weekly";
 import { months, series } from "../helpers";
 
@@ -23,7 +23,6 @@ describe("warning rules", () => {
     const old = { ...series(months("2020-01-01", [1])), freshness: "outdated" as const };
     const states = [evaluate(rule({}), undefined), evaluate(rule({}), series([])), evaluate(rule({}), old)];
     expect(states.map((s) => s.status)).toEqual(["missing", "missing", "old"]);
-    expect(countWarnings("jobs", states)).toEqual({ on: 0, known: 0 });
   });
 });
 

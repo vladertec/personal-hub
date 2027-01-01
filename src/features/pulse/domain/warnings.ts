@@ -13,8 +13,6 @@ export interface WarningState {
   since: string | null;
 }
 
-export const isKnown = (w: Pick<WarningState, "status">) => w.status === "on" || w.status === "off";
-
 function readingsOf(rule: WarningRule, { observations, frequency }: SeriesResult): Observation[] {
   switch (rule.read) {
     case "yoy":
@@ -36,10 +34,4 @@ export function evaluate(rule: WarningRule, series: SeriesResult | undefined): W
   let start = readings.length - 1;
   while (start > 0 && fires(readings[start - 1]) === on) start--;
   return { rule: rule.id, sector: rule.sector, status: series.freshness === "outdated" ? "old" : on ? "on" : "off", since: readings[start][0] };
-}
-
-/** How many of a sector's warnings are on, out of those with fresh data. */
-export function countWarnings(sector: SectorId, warnings: WarningState[]): { on: number; known: number } {
-  const known = warnings.filter((w) => w.sector === sector && isKnown(w));
-  return { on: known.filter((w) => w.status === "on").length, known: known.length };
 }

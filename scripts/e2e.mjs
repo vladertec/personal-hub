@@ -76,6 +76,7 @@ async function visit(path, options) {
   check(seen.robots.includes("noindex"), name, "may be indexed");
   check(seen.over <= 0, name, `${seen.over} px wider than the screen`);
   check(!/\bundefined\b|\bNaN\b|\[object/.test(seen.text), name, "shows undefined or NaN");
+  check(!/FRED® API|did not answer|older copies/.test(seen.text), name, "shows service notes outside the hints");
   check(page.errors.length === 0, name, page.errors[0]);
   check(seen.unused.length === 0 && twice.length === 0, name, `asks for nothing with ${seen.unused}, asks twice for ${twice}`);
   if (!LISTS.some((list) => path.endsWith(list))) {
@@ -238,17 +239,9 @@ const flows = {
     }
     return page;
   },
-  "The world today opens with the short card, and its counts and areas lead further": async (check) => {
+  "The world today opens with the short card, and its areas lead further": async (check) => {
     const page = await open("/world-statistics/overview", { lang: "en" });
     check((await page.locator("main h2").first().innerText()).includes("In one minute"), `starts with "${await page.locator("main h2").first().innerText()}"`);
-    const card = page.locator("main section").first();
-    for (const [i, rows] of [[0, "ul li a"], [1, "ul li"]]) {
-      const count = card.locator("button[aria-expanded]").nth(i);
-      const [n, total] = [...(await count.innerText()).matchAll(/\d+/g)].map(Number);
-      await count.click();
-      const listed = await card.locator(rows).count();
-      check(listed === (i === 0 ? n : total), `"${(await count.innerText()).trim()}" opens ${listed} lines`);
-    }
     const link = page.locator("main section").first().locator("a").first();
     const href = await link.getAttribute("href");
     await link.click();

@@ -13,7 +13,7 @@ import type { Lang } from "@/lib/types";
 import { getSector } from "../config/sectors";
 import type { SectorView, SeriesMeta } from "../domain/pulseResponse";
 import { bareValue, levelText, nameOf, signed } from "../domain/text";
-import { StateBadge, WarningChip } from "./badges";
+import { StateBadge } from "./badges";
 
 const yearText = (change: number, meta: SeriesMeta, lang: Lang) => `${signed(change, lang)}${changesInPoints(meta.unit) ? "" : "%"}`;
 
@@ -33,7 +33,6 @@ export function SectorCard({ view, series }: { view: SectorView; series: Record<
           <span className="block text-[15px] font-semibold leading-snug">{tl(sector.title)}</span>
           <span className="mt-1 flex flex-wrap gap-1">
             <StateBadge state={view.state} />
-            <WarningChip count={view.warnings.on} />
           </span>
         </span>
         {view.score !== null && (

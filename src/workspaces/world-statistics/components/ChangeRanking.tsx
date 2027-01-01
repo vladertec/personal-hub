@@ -18,12 +18,14 @@ interface Props {
   indicator: string;
   title: string;
   windows: PeriodId[];
-  /** Stands beside the bars, or below them where there is no room. */
-  aside: (series: SeriesResult[]) => ReactNode;
+  /** Opens from the "i" next to the title. */
+  info?: (series: SeriesResult[]) => ReactNode;
+  /** Stands below the bars. */
+  links?: ReactNode;
 }
 
 /** Everything of one kind side by side: what rose and what fell over the same window. */
-export function ChangeRanking({ indicator, title, windows, aside }: Props) {
+export function ChangeRanking({ indicator, title, windows, info, links }: Props) {
   const { t, ts, tp, lang } = useT();
   const [window, setWindow] = useState<PeriodId>("1y");
   const { data, error, retry } = useApi<IndicatorResponse>(`/api/indicator?key=${indicator}&region=world`);
@@ -38,12 +40,12 @@ export function ChangeRanking({ indicator, title, windows, aside }: Props) {
   });
   return (
     <Card>
-      <CardHeader title={title} right={<Segmented size="sm" label={t("period")} value={window} onChange={setWindow} options={windows.map((id) => ({ id, label: tp(id) }))} />} />
+      <CardHeader title={title} info={info && series.length > 0 && info(series)} right={<Segmented size="sm" label={t("period")} value={window} onChange={setWindow} options={windows.map((id) => ({ id, label: tp(id) }))} />} />
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 p-3 sm:p-4">
         <div className="flex-[1_1_20rem] 2xl:max-w-[62rem] 3xl:max-w-none">
           {error ? <Notice tone="error">{t("error")} <button type="button" className="underline" onClick={retry}>{t("retry")}</button></Notice> : !data ? <Skeleton className="h-64 w-full" /> : <SignedBars label={`${title}, ${tp(window)}`} items={rows} />}
         </div>
-        {aside(series)}
+        {links}
       </div>
     </Card>
   );

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { LineChart } from "@/components/charts/LineChart";
 import { DataGate } from "@/components/DataGate";
 import { LazyMount } from "@/components/LazyMount";
-import { SourceLine } from "@/components/SourceLine";
+import { SourceLine, SourceNotes } from "@/components/SourceLine";
 import { Button, Card, CardHeader, Notice, Skeleton } from "@/components/ui";
 import { fmtDate, fmtWhole } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -74,7 +74,7 @@ function Demand({ data }: { data: AdsResponse }) {
         <CardHeader title={t("se.byTrait")} info={t("se.traitInfo")} />
         <div className="p-2 sm:px-3">
           <Bars label={t("se.byTrait")} max={data.open} picked={trait} onPick={(id) => pick({ trait: isTrait(id) ? id : null })} items={traits.map((x) => ({ id: x.id, label: t(`se.trait.${x.id}`), value: x.open, text: share(x.open) }))} />
-          <div className="mt-3 px-1.5"><Source {...PLATSBANKEN} at={data.fetchedAt} /></div>
+          <div className="mt-3 px-1.5"><Source {...PLATSBANKEN} /></div>
         </div>
       </Card>
     </div>
@@ -163,7 +163,7 @@ function Level() {
         const [senior, junior] = ids.map((id) => data.series[id]);
         return senior && junior && (
           <Card>
-            <CardHeader title={t("se.level")} info={t("se.levelInfo")} />
+            <CardHeader title={t("se.level")} info={<><p>{t("se.levelInfo")}</p><SourceNotes series={[senior, junior]} /></>} />
             <div className="space-y-3 p-3 sm:px-4">
               <LineChart height={280} label={t("se.level")} series={[{ name: "Senior", unit: ts(senior.unit), frequency: "M", points: senior.observations }, { name: "Junior", unit: ts(junior.unit), frequency: "M", points: junior.observations }]} />
               <SourceLine series={[senior, junior]} />

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Segmented } from "@/components/ui";
-import { fmtDate, fmtWhole } from "@/lib/format";
+import { fmtWhole } from "@/lib/format";
 import { useT } from "@/lib/settings";
 import type { Lang } from "@/lib/types";
 import { AREAS, type Area } from "../config/ads";
@@ -16,16 +16,8 @@ export function AreaPicker() {
   return <Segmented label={t("se.area")} value={area} onChange={(next: Area) => update({ area: next })} options={AREAS.map((id) => ({ id, label: t(`se.area.${id}`) }))} />;
 }
 
-/** Who published the numbers and when they were read. */
-export function Source({ name, url, at }: { name: string; url: string; at?: string }) {
-  const { lang } = useT();
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-      <a href={url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{name}</a>
-      {at && <span>{fmtDate(at.slice(0, 10), "D", lang)}</span>}
-    </p>
-  );
-}
+/** Who published the numbers. */
+export const Source = ({ name, url }: { name: string; url: string }) => <p className="text-xs"><a href={url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{name}</a></p>;
 
 export const PLATSBANKEN = { name: "Arbetsförmedlingen, Platsbanken", url: "https://arbetsformedlingen.se/platsbanken/" };
 

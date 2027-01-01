@@ -111,7 +111,7 @@ export function SpanFilter({ value }: { value: Span }) {
   return <Segmented label={t("period")} value={value} onChange={(next: Span) => update({ since: next })} options={(Object.keys(SPANS) as Span[]).map((id) => ({ id, label: t(`bm.span.${id}`) }))} />;
 }
 
-/** Who published the figures and how fresh they are. */
+/** Who published the figures. How fresh they are is the link's title. */
 export function Sources({ board, ids, className = "" }: { board: Board; ids: SourceId[]; className?: string }) {
   const { t, lang } = useT();
   return (
@@ -119,14 +119,8 @@ export function Sources({ board, ids, className = "" }: { board: Board; ids: Sou
       {[...new Set(ids)].map((id) => {
         const state = board.sources.find((s) => s.id === id);
         const day = state?.updated ?? state?.fetchedAt?.slice(0, 10);
-        return (
-          <li key={id} className="flex flex-wrap items-center gap-x-2">
-            <a href={source(id).url} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center text-accent hover:underline">{source(id).name}</a>
-            {day && <span title={state?.fetchedAt ? t("bm.readAt", { date: fmtDate(state.fetchedAt.slice(0, 10), "D", lang) }) : undefined}>{fmtDate(day.slice(0, 10), "D", lang)}</span>}
-            {state?.stale && <span className="text-warn">{t("bm.oldCopy")}</span>}
-            {state && !state.fetchedAt && <span className="text-warn">{t("bm.noAnswer")}</span>}
-          </li>
-        );
+        const fresh = [day && fmtDate(day.slice(0, 10), "D", lang), state?.stale && t("bm.oldCopy"), state && !state.fetchedAt && t("bm.noAnswer")].filter(Boolean).join(", ");
+        return <li key={id}><a href={source(id).url} target="_blank" rel="noreferrer" title={fresh || undefined} className="inline-flex min-h-6 items-center text-accent hover:underline">{source(id).name}</a></li>;
       })}
     </ul>
   );

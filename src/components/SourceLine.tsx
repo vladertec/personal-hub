@@ -20,43 +20,35 @@ export function FreshnessBadge({ state, compact = false }: { state?: SeriesFresh
   );
 }
 
-/** Under a chart: who publishes it, the last observation and whether the next one is late. Notes only where a reader would go wrong without them. */
-export function SourceLine({ series, notes: withNotes = true, className = "" }: { series: SeriesResult[]; notes?: boolean; className?: string }) {
+/** Under a chart: who publishes it. A mirror that answered in its place is named instead. */
+export function SourceLine({ series, className = "" }: { series: SeriesResult[]; className?: string }) {
+  const sources = new Map(series.filter((s) => s.observations.length > 0).map((s) => { const { name, url } = s.via ?? s.source; return [name, url]; }));
+  if (sources.size === 0) return null;
+  return (
+    <ul className={`flex flex-wrap gap-x-4 gap-y-1 text-xs ${className}`}>
+      {[...sources].map(([name, url]) => <li key={name}><a href={url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{name}</a></li>)}
+    </ul>
+  );
+}
+
+/** The terms of the FRED API ask for this sentence, word for word. */
+const FRED_NOTICE = "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.";
+
+/** For the "i" next to a chart's name: what the numbers leave out, whether they are late or an older copy. */
+export function SourceNotes({ series }: { series: SeriesResult[] }) {
   const { t, ts, lang } = useT();
   const loaded = series.filter((s) => s.observations.length > 0);
-  if (loaded.length === 0) return null;
-  // Publishers with the same last date and state share one line.
-  const groups = new Map<string, { date: string; state?: SeriesFreshness; stale?: string; sources: Map<string, string>; mirrors: Set<string> }>();
-  for (const name of new Set(loaded.map((s) => s.source.name))) {
-    const own = loaded.filter((s) => s.source.name === name);
-    const newest = own.reduce((a, b) => (a.observations.at(-1)![0] >= b.observations.at(-1)![0] ? a : b));
-    const state = own.map((s) => s.freshness).reduce((a, b) => (ORDER.indexOf(b ?? "current") > ORDER.indexOf(a ?? "current") ? b : a));
-    // The oldest copy speaks for the group.
-    const stale = own.filter((s) => s.stale).map((s) => s.fetchedAt).sort()[0];
-    const date = fmtDate(newest.observations.at(-1)![0], newest.frequency, lang);
-    const key = `${date}|${state}|${stale}`;
-    const group = groups.get(key) ?? { date, state, stale, sources: new Map(), mirrors: new Set() };
-    group.sources.set(name, newest.source.url);
-    for (const s of own) if (s.via) group.mirrors.add(s.via.name);
-    groups.set(key, group);
-  }
-  const notes = withNotes ? [...new Set(loaded.flatMap((s) => s.note ?? []))] : [];
-  const dropped = loaded.find((s) => s.dropped);
+  const late = ORDER.findLast((state) => state !== "current" && loaded.some((s) => s.freshness === state));
+  // The oldest copy speaks for all.
+  const copy = loaded.filter((s) => s.stale).map((s) => s.fetchedAt).sort()[0];
+  const gap = loaded.find((s) => s.dropped);
   return (
-    <div className={`space-y-1 text-xs text-muted ${className}`}>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1">
-        {[...groups].map(([key, g]) => (
-          <li key={key} className="flex flex-wrap items-center gap-x-2">
-            {[...g.sources].map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{name}</a>)}
-            {[...g.mirrors].map((name) => <span key={name}>{t("viaMirror", { name })}</span>)}
-            <span>{g.date}</span>
-            {g.state !== "current" && <FreshnessBadge state={g.state} />}
-            {g.stale && <span className="text-warn">{staleText(t, lang, g.stale)}</span>}
-          </li>
-        ))}
-      </ul>
-      {notes.map((note) => <p key={note} className="copy max-w-3xl text-faint">{ts(note)}</p>)}
-      {dropped?.dropped && <p className="copy max-w-3xl text-warn">{t("impossibleDropped", { n: dropped.dropped.count, from: fmtDate(dropped.dropped.from, dropped.frequency, lang), to: fmtDate(dropped.dropped.to, dropped.frequency, lang) })}</p>}
-    </div>
+    <>
+      {[...new Set(loaded.flatMap((s) => s.note ?? []))].map((note) => <p key={note} className="text-muted">{ts(note)}</p>)}
+      {gap?.dropped && <p className="text-muted">{t("impossibleDropped", { n: gap.dropped.count, from: fmtDate(gap.dropped.from, gap.frequency, lang), to: fmtDate(gap.dropped.to, gap.frequency, lang) })}</p>}
+      {late && <p><FreshnessBadge state={late} /></p>}
+      {copy && <p className="text-muted">{staleText(t, lang, copy)}</p>}
+      {loaded.some((s) => !s.via && s.source.url.startsWith("https://fred.stlouisfed.org/")) && <p lang="en" className="text-faint">{FRED_NOTICE}</p>}
+    </>
   );
 }
