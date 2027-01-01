@@ -84,8 +84,11 @@ export function effectivePeriod(period: PeriodId, freq: Frequency): PeriodId {
 export function periodStart(period: PeriodId, now = new Date()): Date {
   const d = new Date(now);
   const spec = specFor(period);
-  if (spec.months) d.setMonth(d.getMonth() - spec.months);
-  else d.setTime(d.getTime() - spec.ms);
+  if (!spec.months) return new Date(d.getTime() - spec.ms);
+  const day = d.getDate();
+  d.setMonth(d.getMonth() - spec.months);
+  // The 31st of a month without one would run over into the next. The window starts on the last day there is.
+  if (d.getDate() !== day) d.setDate(0);
   return d;
 }
 

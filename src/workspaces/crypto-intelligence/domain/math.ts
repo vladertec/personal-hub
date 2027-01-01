@@ -90,10 +90,9 @@ export function recentCross(ma50: (number | null)[], ma200: (number | null)[]): 
   const now = Math.sign(ma50[i]! - ma200[i]!);
   if (now === 0) return null;
   for (let j = i - 1; j >= Math.max(0, i - 5); j--) {
-    if (ma50[j] == null || ma200[j] == null) continue;
-    const prev = Math.sign(ma50[j]! - ma200[j]!);
-    if (prev === 0 || prev === now) return null;
-    return prev < 0 ? "golden" : "death";
+    if (ma50[j] == null || ma200[j] == null) return null;
+    const before = Math.sign(ma50[j]! - ma200[j]!);
+    if (before === -now) return now > 0 ? "golden" : "death";
   }
   return null;
 }
