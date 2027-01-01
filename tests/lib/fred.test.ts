@@ -30,6 +30,21 @@ describe("FRED", () => {
     await expect(fresh("DGS10")).rejects.toThrow("fred.stlouisfed.org does not answer");
     expect(ask).toHaveBeenCalledTimes(calls);
   });
+  it("is asked once by a hosting platform, and the shared cache passes the result on", async () => {
+    vi.stubEnv("FRED_API_KEY", "");
+    vi.stubEnv("VERCEL", "1");
+    vi.resetModules();
+    const shared = vi.fn((ask: () => Promise<boolean>) => ask);
+    vi.doMock("next/cache", () => ({ unstable_cache: shared }));
+    const { fredAnswers } = await import("@/lib/server/providers/simple");
+    const ask = answerWith("", 403);
+    expect(await Promise.all([fredAnswers(), fredAnswers()])).toEqual([false, false]);
+    expect(await fredAnswers()).toBe(false);
+    expect(ask).toHaveBeenCalledTimes(1);
+    vi.stubEnv("FRED_API_KEY", "abc");
+    expect(await fredAnswers()).toBe(true);
+    vi.doUnmock("next/cache");
+  });
   it("is read from the official API with a key", async () => {
     vi.stubEnv("FRED_API_KEY", "abc");
     const ask = answerWith(JSON.stringify({ observations: [{ date: "2026-10-01", value: "4.1" }, { date: "2026-11-01", value: "." }] }));

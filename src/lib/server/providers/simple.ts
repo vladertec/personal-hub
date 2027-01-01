@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import type { Observation } from "@/lib/types";
 import { fetchBytes, fetchJson, fetchText, parseCsv } from "../http";
 import { serialToIso, sheetRows } from "../workbook";
@@ -19,6 +20,23 @@ export async function fetchFred(id: string): Promise<Observation[]> {
   }
   const rows = parseCsv(await fetchText(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, init, FRED_BUDGET_MS));
   return fredRows(rows.map((r) => [r.observation_date, r[id]]));
+}
+
+const ASK_AGAIN_S = 3 * 3600;
+let known: { at: number; answer: Promise<boolean> } | undefined;
+
+/**
+ * Whether the public download answers this server at all. A hosting platform is left without any answer,
+ * and each new instance would make a page wait to find that out. So one question in a few hours goes out,
+ * and the platform's shared cache passes the result on.
+ */
+export function fredAnswers(): Promise<boolean> {
+  if (!process.env.VERCEL || process.env.FRED_API_KEY) return Promise.resolve(true);
+  if (!known || Date.now() - known.at > ASK_AGAIN_S * 250) {
+    const ask = unstable_cache(() => fetchFred("UNRATE").then(() => true, () => false), ["fred-answers"], { revalidate: ASK_AGAIN_S });
+    known = { at: Date.now(), answer: ask().catch(() => true) };
+  }
+  return known.answer;
 }
 
 /** A missing value is an empty field in the download and a dot in the API. */

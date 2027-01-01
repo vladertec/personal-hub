@@ -34,7 +34,7 @@ import { brandInterest, fetchBagPrices, viewsOf } from "./providers/luxury";
 import { fetchBls, fetchTreasury, ORIGIN_FILES, ORIGIN_TABLES } from "./providers/origins";
 import { fetchOecdTable } from "./providers/sdmx";
 import { fetchItNotices, fetchJobless } from "./providers/sweden";
-import { fetchFred, fetchGprTable } from "./providers/simple";
+import { fetchFred, fetchGprTable, fredAnswers } from "./providers/simple";
 import type { ProviderSpec, SeriesSpec } from "./providers/specs";
 import { fetchYahooHistory, mapLimit } from "./providers/yahoo";
 import { readSnapshot } from "./snapshots";
@@ -140,7 +140,7 @@ function loadRaw(spec: ProviderSpec, freq: Frequency): Promise<Cached<Observatio
     case "ember_ev":
       return column("ember:ev", DAY, fetchEmberEv, `${spec.area}|${spec.metric}`, 6 * HOUR);
     case "fred":
-      return single(() => fetchFred(spec.id));
+      return fredAnswers().then((answers) => single(() => (answers ? fetchFred(spec.id) : Promise.reject(new Error("fred.stlouisfed.org does not answer")))));
     case "dbnomics":
       return single(async () => {
         const rows = await fetchDbnomics(spec.path);
