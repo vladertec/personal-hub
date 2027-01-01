@@ -150,7 +150,7 @@ export function Notice({ tone = "info", className = "", children }: { tone?: "in
 }
 
 export function Change({ value, children }: { value: number | null; children: ReactNode }) {
-  const color = value === null ? "text-muted" : value >= 0 ? "text-up" : "text-down";
+  const color = !value ? "text-muted" : value > 0 ? "text-up" : "text-down";
   return <span className={`tabular-nums ${color}`}>{children}</span>;
 }
 

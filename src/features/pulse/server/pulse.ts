@@ -32,6 +32,12 @@ function highlight(id: string, s: SeriesResult | undefined): Highlight | null {
   return { id, date: last[0], value: last[1], yearChange: before && changeBetween(before[1], last[1], s.unit), spark: spark(obs, SPARK_DAYS[s.frequency]) };
 }
 
+/** The card shows the first of them. One whose publisher has stopped gives its place to the next. */
+const currentFirst = (ids: string[], series: Record<string, SeriesResult>) => {
+  const old = (id: string) => series[id]?.freshness === "outdated";
+  return [...ids.filter((id) => !old(id)), ...ids.filter(old)];
+};
+
 /** Pure, so tests can run it on made-up series. */
 export function buildPulse(series: Record<string, SeriesResult>, today: string): PulseResponse {
   const byWeek = Object.fromEntries(INDICATORS.flatMap(({ id }) => (series[id] ? [[id, weekly(series[id])]] : [])));
@@ -41,7 +47,7 @@ export function buildPulse(series: Record<string, SeriesResult>, today: string):
     builtAt: new Date().toISOString(),
     sectors: SECTORS.map((sector) => ({
       ...pulseOf(sector, series, today),
-      highlights: sector.highlights.flatMap((id) => highlight(id, series[id]) ?? []),
+      highlights: currentFirst(sector.highlights, series).flatMap((id) => highlight(id, series[id]) ?? []),
     })),
     warnings,
     series: Object.fromEntries(withData.map(([id, s]) => [id, { unit: s.unit, frequency: s.frequency }])),

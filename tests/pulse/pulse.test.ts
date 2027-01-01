@@ -104,6 +104,14 @@ describe("the answer as a whole", () => {
     return seen;
   }
 
+  it("puts a figure whose publisher has stopped behind the current ones", () => {
+    const all = Object.fromEntries(PULSE_IDS.map((id, i) => [id, series(months(START, wave(i + 1, 5)))]));
+    const shown = () => buildPulse(all, TODAY).sectors.find((s) => s.id === "luxury")!.highlights.map((h) => h.id);
+    expect(shown()).toEqual(["luxury_sales.world", "bag_prices.world", "luxury_shares.world"]);
+    all["bag_prices.world"].freshness = "outdated";
+    expect(shown()).toEqual(["luxury_sales.world", "luxury_shares.world", "bag_prices.world"]);
+  });
+
   it("gets a new number when its form changes, so a new version does not meet an answer it cannot read", () => {
     const all = Object.fromEntries(PULSE_IDS.map((id, i) => [id, series(months(START, wave(i + 1, 5)))]));
     const now = createHash("sha1").update([...form(buildPulse(all, TODAY))].sort().join("\n")).digest("hex").slice(0, 10);
