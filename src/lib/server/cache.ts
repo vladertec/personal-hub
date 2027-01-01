@@ -230,20 +230,22 @@ function responseSent(): Promise<void> {
 /**
  * For a version of the hub that has no answer of its own yet: the last one of the version before, or
  * null when the own one is there or nothing was left behind. The calculation waits until the answer
- * has been sent, because on a server that has just started the two would slow each other down.
+ * has been sent, because on a server that has just started the two would slow each other down. The
+ * old answer is looked up out here: inside a calculation the platform's cache does not read itself.
  */
 async function inherited<T>(key: string, name: string, start: (wait: () => Promise<void>) => Promise<Entry<T>>): Promise<{ before: Entry<T> | null; running: Promise<Entry<T>> }> {
   const joined = inflight.has(key);
   const sent = responseSent();
+  const last = lastElsewhere<T>(name);
   let hand: (entry: Entry<T> | null) => void = () => undefined;
   const handed = new Promise<Entry<T> | null>((done) => (hand = done));
   const running = start(async () => {
-    const last = await lastElsewhere<T>(name);
-    hand(last);
-    if (last) await sent;
+    const before = await last;
+    hand(before);
+    if (before) await sent;
   });
   const own = running.then(() => null);
-  return { before: await Promise.race([joined ? lastElsewhere<T>(name) : handed, own]), running };
+  return { before: await Promise.race([joined ? last : handed, own]), running };
 }
 
 /**

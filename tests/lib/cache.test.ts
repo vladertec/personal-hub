@@ -1,12 +1,14 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** The platform's cache, which outlives an instance. Its clock is left out. */
+/** The platform's cache, which outlives an instance. Inside one of its own calculations it does not look anything up. Its clock is left out. */
 const platform = new Map<string, unknown>();
+const calculating = new AsyncLocalStorage<boolean>();
 vi.mock("next/cache", () => ({
   revalidateTag: () => undefined,
   unstable_cache: (ask: () => Promise<unknown>, key: string[]) => async () => {
     const id = key.join("|");
-    if (!platform.has(id)) platform.set(id, await ask());
+    if (calculating.getStore() || !platform.has(id)) platform.set(id, await calculating.run(true, ask));
     return platform.get(id);
   },
 }));
