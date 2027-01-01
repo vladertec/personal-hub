@@ -1,6 +1,7 @@
 import type { IconName } from "@/components/icons";
 import type { Tone } from "@/components/tones";
 import type { L10n } from "@/lib/types";
+import { BENCHMARK_SECTIONS } from "./benchmarks/config/sections";
 import { SECTIONS as CRYPTO_SECTIONS } from "./crypto-intelligence/config/sections";
 import { SWEDEN_SECTIONS } from "./sweden/config/sections";
 import { SECTIONS } from "./world-statistics/config/sections";
@@ -59,6 +60,13 @@ export const PROJECTS: ProjectDef[] = [
     icon: "work",
     defaultPage: "overview",
     nav: SWEDEN_SECTIONS.map(item),
+  },
+  {
+    slug: "benchmarks",
+    title: { en: "AI Radar", uk: "AI Radar", ru: "AI Radar" },
+    icon: "trophy",
+    defaultPage: "overview",
+    nav: BENCHMARK_SECTIONS.map(item),
   },
 ];
 
