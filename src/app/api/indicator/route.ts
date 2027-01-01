@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { responseHeaders } from "@/lib/server/headers";
 import { runWithFresh } from "@/lib/server/cache";
+import { locked } from "@/lib/server/door";
 import { isRegion } from "@/lib/regions";
 import { thinDaily } from "@/lib/data/thin";
 import { resolveSeries } from "@/lib/server/series";
@@ -14,6 +15,8 @@ export const maxDuration = 60;
  * GET /api/indicator?key=unemployment&compare=1  -> same-source series across regions
  */
 export async function GET(req: NextRequest) {
+  const refused = await locked(req);
+  if (refused) return refused;
   const key = req.nextUrl.searchParams.get("key") ?? "";
   const region = req.nextUrl.searchParams.get("region");
   const compare = req.nextUrl.searchParams.get("compare") === "1";

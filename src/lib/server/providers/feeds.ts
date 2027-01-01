@@ -3,7 +3,7 @@ import * as XLSX from "xlsx";
 import { toIsoDate } from "@/lib/data/publicSeries";
 import type { Observation } from "@/lib/types";
 import { fetchBytes, fetchJson, fetchText, parseCsv } from "../http";
-import { serialToIso } from "./indices";
+import { openBook, serialToIso, sheetRows } from "../workbook";
 import { fetchScb, scbLine } from "./scb";
 
 type Table = Record<string, Observation[]>;
@@ -61,8 +61,7 @@ export async function fetchCpbTrade(): Promise<Table> {
   const page = await fetchText(`${CPB}/en/worldtrademonitor/latest`, {}, 15_000);
   const link = page.match(/href="(\/system\/files\/cpbmedia\/[^"]*world-trade-monitor[^"]*\.xlsx)"/i)?.[1];
   if (!link) throw new Error("CPB: no workbook on the page");
-  const book = XLSX.read(Buffer.from(await fetchBytes(`${CPB}${link}`, {}, 20_000)));
-  const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(book.Sheets.trade_out, { header: 1, raw: true });
+  const rows = sheetRows<(string | number | null)[]>(await fetchBytes(`${CPB}${link}`, {}, 20_000), "trade_out", { header: 1 });
   const head = rows.find((row) => row.some((cell) => /^\d{4}m\d{2}$/.test(String(cell))));
   if (!head) throw new Error("CPB: unknown layout");
   const months = head.flatMap((cell, i) => (/^\d{4}m\d{2}$/.test(String(cell)) ? [{ i, date: `${String(cell).slice(0, 4)}-${String(cell).slice(5)}-01` }] : []));
@@ -85,8 +84,7 @@ export async function fetchPinkSheet(): Promise<Table> {
   const page = await fetchText(WORLD_BANK_PRICES, {}, 15_000);
   const link = page.match(/https:\/\/thedocs\.worldbank\.org\/[^"]*CMO-Historical-Data-Monthly\.xlsx/)?.[0];
   if (!link) throw new Error("World Bank: no price workbook on the page");
-  const book = XLSX.read(Buffer.from(await fetchBytes(link, {}, 20_000)));
-  const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(book.Sheets["Monthly Prices"], { header: 1, raw: true });
+  const rows = sheetRows<(string | number | null)[]>(await fetchBytes(link, {}, 20_000), "Monthly Prices", { header: 1 });
   const months = rows.filter((row) => /^\d{4}M\d{2}$/.test(String(row[0])));
   const head = rows.find((row) => row.some((cell) => String(cell).startsWith("Copper")));
   if (!head || months.length === 0) throw new Error("World Bank: unknown layout");
@@ -104,7 +102,7 @@ export async function fetchPinkSheet(): Promise<Table> {
 /** Global Supply Chain Pressure Index. The .xlsx link serves an old-format workbook with text dates. */
 export async function fetchGscpi(): Promise<Observation[]> {
   const bytes = await fetchBytes("https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx", {}, 15_000);
-  const book = XLSX.read(Buffer.from(bytes));
+  const book = openBook(bytes);
   const name = book.SheetNames.find((n) => /monthly data/i.test(n));
   if (!name) throw new Error("GSCPI: the monthly sheet is missing");
   const out: Observation[] = [];
@@ -190,9 +188,8 @@ export async function fetchDbnomics(path: string): Promise<Observation[]> {
 /** Daily GPR with its threats and acts parts. The monthly file covers the years before 2005. */
 export async function fetchGprDaily(): Promise<Table> {
   const bytes = await fetchBytes("https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls", {}, 20_000);
-  const book = XLSX.read(Buffer.from(bytes));
   const table: Table = {};
-  for (const row of XLSX.utils.sheet_to_json<Record<string, number>>(book.Sheets[book.SheetNames[0]])) {
+  for (const row of sheetRows<Record<string, number>>(bytes)) {
     const day = String(row.DAY ?? "");
     if (!/^\d{8}$/.test(day) || day < "20050101") continue;
     const date = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`;

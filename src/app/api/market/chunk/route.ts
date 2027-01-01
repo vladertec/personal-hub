@@ -2,15 +2,17 @@ import { NextResponse, type NextRequest } from "next/server";
 import { MARKET_PERIODS } from "@/lib/periods";
 import type { PeriodId } from "@/lib/types";
 import { runWithFresh } from "@/lib/server/cache";
+import { locked } from "@/lib/server/door";
+import { cacheHeaders } from "@/lib/server/headers";
 import { priceSymbols } from "@/workspaces/world-statistics/services/market";
 
-export const maxDuration = 10;
-const CACHE = { "Cache-Control": "public, max-age=0, must-revalidate, s-maxage=900, stale-while-revalidate=86400" };
-const SHORT = { "Cache-Control": "public, s-maxage=60" };
+export const maxDuration = 30;
 const MAX_SYMBOLS = 30;
 
 /** GET /api/market/chunk?period=3m&symbols=AAPL,MSFT — at most 30 tickers. */
 export async function GET(req: NextRequest) {
+  const refused = await locked(req);
+  if (refused) return refused;
   const p = req.nextUrl.searchParams;
   const period = p.get("period") as PeriodId;
   const symbols = [...new Set((p.get("symbols") ?? "").split(",").map((s) => s.trim()).filter(Boolean))];
@@ -22,9 +24,9 @@ export async function GET(req: NextRequest) {
   const fresh = p.has("refresh");
   try {
     const body = await runWithFresh(fresh, () => priceSymbols(symbols, period));
+    if (body.failed === symbols.length) throw new Error("The price source did not answer");
     const degraded = body.stale || body.limited || body.missing.length > 0 || body.quotes.length === 0;
-    const headers = fresh ? { "Cache-Control": "no-store" } : degraded ? SHORT : CACHE;
-    return NextResponse.json(body, { headers });
+    return NextResponse.json(body, { headers: cacheHeaders(fresh, degraded, 900, 86_400) });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
   }

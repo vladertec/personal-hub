@@ -38,8 +38,10 @@ export function buildPulse(series: Record<string, SeriesResult>, today: string):
   const byWeek = Object.fromEntries(INDICATORS.flatMap(({ id }) => (series[id] ? [[id, weekly(series[id])]] : [])));
   const warnings = WARNING_RULES.map((rule) => evaluate(rule, byWeek[rule.series]));
   const withData = Object.entries(series).filter(([, s]) => s.observations.length > 0);
+  const copies = withData.filter(([, s]) => s.stale).map(([, s]) => s.fetchedAt).sort();
   return {
     builtAt: new Date().toISOString(),
+    copies: copies.length ? { count: copies.length, total: withData.length, since: copies[0] } : null,
     sectors: SECTORS.map((sector) => ({
       ...pulseOf(sector, series, today),
       warnings: countWarnings(sector.id, warnings),

@@ -49,13 +49,19 @@ export async function fetchEcb(flow: string, key: string): Promise<Observation[]
   return rowsToObservations(parseCsv(text));
 }
 
-/** IMF World Economic Outlook. Forecast years (current year and later) are dropped. */
+/**
+ * IMF World Economic Outlook. It runs years ahead, so only what has happened stays: up to the last
+ * year of real data of a country, and for groups of countries the years before the report came out.
+ */
 export async function fetchImf(country: string, indicator: string): Promise<Observation[]> {
   const text = await fetchText(`https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/${country}.${indicator}.A`, {
     headers: { Accept: "application/vnd.sdmx.data+csv;version=1.0.0" },
   });
-  const thisYear = new Date().getFullYear();
-  return rowsToObservations(parseCsv(text)).filter(([d]) => Number(d.slice(0, 4)) < thisYear);
+  const real = parseCsv(text).filter((r) => {
+    const until = Number(r.LATEST_ACTUAL_ANNUAL_DATA) || Number(r.PUBLICATION_DATE?.slice(0, 4)) - 1;
+    return Number(r.TIME_PERIOD) <= until;
+  });
+  return rowsToObservations(real);
 }
 
 interface JsonStat {
@@ -80,12 +86,17 @@ export async function fetchEurostat(dataset: string, params: Record<string, stri
   return out.sort((a, b) => a[0].localeCompare(b[0]));
 }
 
-/** Our World in Data grapher CSV. The current, incomplete year is dropped. */
+/** Our World in Data grapher CSV. The year in which the data was last updated is not complete in it, so it is dropped. */
 export async function fetchOwid(spec: Extract<ProviderSpec, { provider: "owid" }>): Promise<Observation[]> {
-  const text = await fetchText(`https://ourworldindata.org/grapher/${spec.slug}.csv?v=1&csvType=full&useColumnShortNames=true`, {}, 15_000);
-  const thisYear = new Date().getFullYear();
+  const file = (kind: string) => `https://ourworldindata.org/grapher/${spec.slug}.${kind}?v=1&csvType=full&useColumnShortNames=true`;
+  const [text, about] = await Promise.all([
+    fetchText(file("csv"), {}, 15_000),
+    fetchJson<{ columns: Record<string, { lastUpdated?: string }> }>(file("metadata.json"), {}, 15_000),
+  ]);
+  const updated = Number(about.columns[spec.column]?.lastUpdated?.slice(0, 4));
+  if (!updated) throw new Error(`Our World in Data ${spec.slug}: no date of the last update`);
   return parseCsv(text)
-    .filter((r) => (r.entity === spec.entity || r.code === spec.entity) && Number(r.year) < thisYear && r[spec.column] !== undefined && r[spec.column] !== "")
+    .filter((r) => (r.entity === spec.entity || r.code === spec.entity) && Number(r.year) < updated && r[spec.column] !== undefined && r[spec.column] !== "")
     .map((r): Observation => [`${r.year}-01-01`, Number(r[spec.column])])
     .sort((a, b) => a[0].localeCompare(b[0]));
 }

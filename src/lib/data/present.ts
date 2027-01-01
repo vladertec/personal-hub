@@ -1,4 +1,5 @@
 import { freshnessOf } from "@/lib/freshness";
+import { ORIGINS } from "./origins";
 import type { Observation, SeriesResult, SourceRef } from "@/lib/types";
 import type { BisFile, ProviderSpec, SeriesSpec } from "@/lib/server/providers/specs";
 
@@ -49,7 +50,9 @@ export function sourceFor(spec: ProviderSpec): SourceRef {
     case "gpr":
       return { name: "Caldara & Iacoviello — Geopolitical Risk Index", url: "https://www.matteoiacoviello.com/gpr.htm", dataset: spec.column };
     case "dbnomics":
-      return { name: "DBnomics mirror of the OECD dataset", url: `https://db.nomics.world/${spec.path}`, dataset: spec.path };
+      return { name: "DBnomics", url: `https://db.nomics.world/${spec.path}`, dataset: spec.path };
+    case "origin":
+      return { ...ORIGINS[spec.id], dataset: spec.id };
     case "gpr_daily":
       return { name: "Caldara & Iacoviello — Geopolitical Risk Index", url: "https://www.matteoiacoviello.com/gpr.htm", dataset: spec.column };
     case "owid":

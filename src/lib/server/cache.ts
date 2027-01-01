@@ -15,6 +15,14 @@ interface Entry<T> {
 }
 
 const memory = new Map<string, Entry<unknown>>();
+/** Ten thousand companies can be searched. The ones asked for longest ago stay on the disk only. */
+const MOST_IN_MEMORY = 600;
+
+function hold(key: string, entry: Entry<unknown>) {
+  memory.delete(key);
+  memory.set(key, entry);
+  if (memory.size > MOST_IN_MEMORY) memory.delete(memory.keys().next().value!);
+}
 const inflight = new Map<string, Promise<unknown>>();
 const fetching = new Map<string, Promise<unknown>>();
 
@@ -36,7 +44,7 @@ async function readEntry<T>(key: string): Promise<Entry<T> | null> {
   if (hit) return hit;
   try {
     const entry = JSON.parse(await readFile(fileFor(key), "utf8")) as Entry<T>;
-    memory.set(key, entry);
+    hold(key, entry);
     return entry;
   } catch {
     return null;
@@ -68,7 +76,7 @@ function pruneOldFiles() {
 }
 
 async function writeEntry<T>(key: string, entry: Entry<T>) {
-  memory.set(key, entry);
+  hold(key, entry);
   try {
     await mkdir(CACHE_DIR, { recursive: true });
     await writeFile(fileFor(key), JSON.stringify(entry));
@@ -127,13 +135,28 @@ async function throughPlatform<T>(key: string, ttlMs: number, fetcher: () => Pro
   }
 }
 
+/**
+ * The last good copy of short-lived data, for an instance that starts on the very day a source is
+ * down. Written once in a few hours at most. Both calls use this one function, because the
+ * platform tells entries apart by the source text of the callback.
+ */
+const cell = <T>(key: string, make: () => Promise<Entry<T>>) => unstable_cache(() => make(), ["last", key], { revalidate: 3 * 3600 })();
+
+async function lastElsewhere<T>(key: string): Promise<Entry<T> | null> {
+  try {
+    return await cell<T>(key, () => Promise.reject(new Error(`No copy of ${key}`)));
+  } catch {
+    return null;
+  }
+}
+
 export interface Cached<T> {
   data: T;
   savedAt: number;
   stale: boolean;
 }
 
-export interface CacheOptions {
+export interface CacheOptions<T = unknown> {
   /** A refresh click reuses a copy younger than this. Protects slow or rate-limited publishers. */
   minAgeMs?: number;
   /** After a failure, wait this long before asking the publisher again. */
@@ -142,12 +165,16 @@ export interface CacheOptions {
   swrMs?: number;
   /** Also keep it in the hosting platform's cache, for data that is worth sharing between instances. */
   shared?: boolean;
+  /** For data too short-lived to share: other instances still get the last good copy when the source fails. */
+  lasting?: boolean;
+  /** Looks at a new download next to the last good copy. Throwing refuses it, and the last good copy stays. */
+  check?: (loaded: T, before?: T) => T;
 }
 
 const failures = new Map<string, { at: number; error: unknown }>();
 
 /** Joins a download that is already running for this key, or starts one. */
-function download<T>(key: string, ttlMs: number, fetcher: () => Promise<T>, options: CacheOptions): Promise<Entry<T>> {
+function download<T>(key: string, ttlMs: number, fetcher: () => Promise<T>, options: CacheOptions<T>): Promise<Entry<T>> {
   let pending = inflight.get(key) as Promise<Entry<T>> | undefined;
   if (!pending) {
     pending = (async () => {
@@ -156,6 +183,7 @@ function download<T>(key: string, ttlMs: number, fetcher: () => Promise<T>, opti
         if (Date.now() - entry.savedAt > Math.max(ttlMs, options.swrMs ?? 0)) entry = await fetchOnce(key, fetcher);
         failures.delete(key);
         await writeEntry(key, entry);
+        if (options.lasting) runAfterResponse(cell(key, () => Promise.resolve(entry)));
         return entry;
       } catch (error) {
         failures.set(key, { at: Date.now(), error });
@@ -183,8 +211,10 @@ function runAfterResponse(work: Promise<unknown>) {
  * Returns fresh data when the TTL allows, otherwise refetches.
  * If the refetch fails, the last successful value is returned with `stale: true`.
  */
-export async function cached<T>(key: string, ttlMs: number, fetcher: () => Promise<T>, options: CacheOptions = {}): Promise<Cached<T>> {
+export async function cached<T>(key: string, ttlMs: number, ask: () => Promise<T>, options: CacheOptions<T> = {}): Promise<Cached<T>> {
   const existing = await readEntry<T>(key);
+  const { check } = options;
+  const fetcher = check ? async () => check(await ask(), existing?.data) : ask;
   const fresh = freshRequest.getStore() === true;
   const age = existing ? Date.now() - existing.savedAt : Infinity;
   const reuse = fresh ? (options.minAgeMs ?? 0) : ttlMs;
@@ -205,7 +235,8 @@ export async function cached<T>(key: string, ttlMs: number, fetcher: () => Promi
     const entry = await download(key, ttlMs, fetcher, options);
     return { ...entry, stale: false };
   } catch (err) {
-    if (existing) return { data: existing.data, savedAt: existing.savedAt, stale: true };
+    const last = existing ?? (options.lasting ? await lastElsewhere<T>(key) : null);
+    if (last) return { data: last.data, savedAt: last.savedAt, stale: true };
     throw err;
   }
 }

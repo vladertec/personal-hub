@@ -5,4 +5,4 @@ import net from "node:net";
 // statistics offices on another continent need longer than that for the handshake alone.
 net.setDefaultAutoSelectFamilyAttemptTimeout(2_000);
 
-export { fetchBytes, fetchJson, fetchText, parseCsv, splitCsvLine } from "@/lib/data/http";
+export { fetchBytes, fetchJson, fetchText, HttpError, inTime, parseCsv, splitCsvLine } from "@/lib/data/http";

@@ -1,3 +1,4 @@
+import type { Ink } from "@/components/charts/inks";
 import type { SeriesSpec } from "@/lib/server/providers/specs";
 import type { Frequency, L10n, RegionId } from "@/lib/types";
 
@@ -17,6 +18,10 @@ export interface IndicatorDef {
   price?: boolean;
   /** Another price indicator whose change over the same window is written next to this one. */
   reference?: string;
+  /** A colour that says more than the topic's: red for a loss. */
+  ink?: Ink;
+  /** A scale with two ends. What lies beyond `low` and `high` is tinted on the chart. */
+  scale?: { min: number; max: number; low: number; high: number };
   /** A yearly change that is clearer as columns up and down from zero than as a line. */
   columns?: boolean;
   /** Region shown until the reader picks one. Without it the world opens first, where a world series exists. */

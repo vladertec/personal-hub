@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { runWithFresh } from "@/lib/server/cache";
+import { locked } from "@/lib/server/door";
 import { cacheHeaders } from "@/lib/server/headers";
 import { isArea, isSkill, isTrait, roleById } from "@/workspaces/sweden/config/ads";
 import { getAds, getAiUse, getLatest, getOutlook, getPay, getTax, LAST_PAGE } from "@/workspaces/sweden/services/data";
@@ -36,6 +37,8 @@ function loader(topic: string, query: URLSearchParams): (() => Promise<{ stale: 
 
 /** GET /api/sweden/ads?area=stockholm and the other topics of the Sweden tab */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ topic: string }> }) {
+  const refused = await locked(req);
+  if (refused) return refused;
   const query = req.nextUrl.searchParams;
   const load = loader((await params).topic, query);
   if (!load) return NextResponse.json({ error: "Unknown request" }, { status: 400 });

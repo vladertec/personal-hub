@@ -22,7 +22,13 @@ const EXCLUDED = [
   /\bads\b/i,
   /\badr\b/i,
   /\bregistry shares\b/i,
+  /\b(zones|bonds|strats|pfd)\b/i,
+  // "4.875% Series Due September 1 2066"
+  /\d%/,
 ];
+
+/** Swedish and Finnish companies name their share classes at the end: SEB A and SEB C, Stora Enso A and R. */
+export const withoutClass = (name: string) => name.replace(/\s+[a-dr]$/i, "").trim();
 
 export function parseUsd(raw: unknown): number | null {
   const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw : "";
@@ -38,7 +44,7 @@ export function parseCount(raw: unknown): number {
 
 /** "Apple Inc. Common Stock" → "apple", so two share classes can be compared. */
 export function looseName(name: string): string {
-  let s = name.toLowerCase().replace(/\s+[ab]$/i, "").trim();
+  let s = withoutClass(name.toLowerCase());
   for (let i = 0; i < 3; i++) {
     s = s.replace(/[,.]?\s*(inc|incorporated|corp|corporation|ltd|limited|plc|oyj|ab|sa|nv|ag|co|company|group|holding|holdings)\.?$/i, "").trim();
   }
@@ -47,7 +53,8 @@ export function looseName(name: string): string {
 
 function issuerKey(name: string): string {
   const stripped = name
-    .replace(/\bclass\s+[a-z]\b/gi, "")
+    .replace(/\b(class|series)\s+[a-z]\b/gi, "")
+    .replace(/\bnon-voting\b/gi, "")
     .replace(/\b(common stock|common shares|ordinary shares|capital stock|ordinary share)\b/gi, "");
   return looseName(stripped);
 }
@@ -55,7 +62,7 @@ function issuerKey(name: string): string {
 /** Drop the boilerplate share-class words. The ticker still identifies the line. */
 export function shortUsName(name: string): string {
   return name
-    .replace(/\s+class\s+[a-z]\b/i, "")
+    .replace(/\s+(class|series)\s+[a-z]\b/i, "")
     .replace(/\s+(common stock|common shares|ordinary shares|capital stock).*/i, "")
     .replace(/\s+/g, " ")
     .trim();

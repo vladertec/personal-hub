@@ -1,9 +1,10 @@
 import "server-only";
 import { after } from "next/server";
-import * as XLSX from "xlsx";
+import { sheetRows } from "@/lib/server/workbook";
 import type { ListingCompany, ListingsResponse, RegionId } from "@/lib/types";
 import { fetchBytes, fetchJson, fetchText } from "@/lib/server/http";
 import { cached, HOUR, runWithFresh } from "@/lib/server/cache";
+import { capCurrency } from "@/lib/currency";
 import { fetchFxToUsd, fetchYahooQuotes, fetchYahooSectors, isYahooLimitedError, type YahooQuote } from "@/lib/server/providers/yahoo";
 import { parseCsv } from "@/lib/data/http";
 import { fitsRegion, MARKET_COMPANIES } from "../config/universes";
@@ -22,6 +23,7 @@ import {
   parseUsd,
   szseSector,
   toUsCompany,
+  withoutClass,
 } from "./listingRules";
 
 const DAY = 24 * HOUR;
@@ -51,7 +53,8 @@ async function loadFeed(key: string, fetcher: () => Promise<ListingCompany[]>, p
   const missing: FeedResult = { companies: [], ok: false, stale: false };
   if ((pausedUntil.get(key) ?? 0) > Date.now()) return missing;
   // `shared` keeps yesterday's copy available to a cold Vercel instance.
-  const loading = cached(key, DAY, fetcher, { shared: true }).then(
+  // New companies do not appear within hours, so the refresh button renews the prices and keeps the lists.
+  const loading = cached(key, DAY, fetcher, { shared: true, minAgeMs: 12 * HOUR }).then(
     (res): FeedResult => ({ companies: res.data, ok: true, stale: res.stale }),
     () => {
       pausedUntil.set(key, Date.now() + PAUSE);
@@ -131,7 +134,7 @@ async function fetchNordic(): Promise<ListingCompany[]> {
       feedCapUsd: null,
     };
     const volume = parseCount(row.volume);
-    const key = `${venue.country}:${venue.suffix}:${name.toLowerCase().replace(/\s+[ab]$/i, "").trim()}`;
+    const key = `${venue.country}:${venue.suffix}:${withoutClass(name.toLowerCase())}`;
     const prev = best.get(key);
     if (!prev || volume > prev.volume) best.set(key, { company, volume });
   }
@@ -149,8 +152,8 @@ interface SseRow {
 
 async function fetchSseBoard(stockType: number): Promise<SseRow[]> {
   const json = await fetchJson<{ pageHelp?: { data?: SseRow[] } }>(
-    `http://query.sse.com.cn/security/stock/getStockListData2.do?stockType=${stockType}&pageHelp.pageSize=5000&pageHelp.pageNo=1&pageHelp.beginPage=1&pageHelp.cacheSize=1&pageHelp.endPage=1`,
-    { headers: { "User-Agent": UA, Accept: "application/json", Referer: "http://www.sse.com.cn/" } },
+    `https://query.sse.com.cn/security/stock/getStockListData2.do?stockType=${stockType}&pageHelp.pageSize=5000&pageHelp.pageNo=1&pageHelp.beginPage=1&pageHelp.cacheSize=1&pageHelp.endPage=1`,
+    { headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://www.sse.com.cn/" } },
     45_000,
   );
   return json.pageHelp?.data ?? [];
@@ -189,9 +192,7 @@ async function fetchShenzhen(): Promise<ListingCompany[]> {
     { headers: { "User-Agent": UA, Referer: "https://www.szse.cn/" } },
     45_000,
   );
-  const wb = XLSX.read(Buffer.from(file));
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(sheet, { defval: "" });
+  const rows = sheetRows<Record<string, string | number>>(file, 0, { defval: "" });
 
   const companies: ListingCompany[] = [];
   const seen = new Set<string>();
@@ -316,7 +317,7 @@ async function rankCaps(group: string, symbols: string[]): Promise<{ file: RankF
   if (symbols.length === 0) return { file: empty, ok: true };
   try {
     // Ranked again when a whole exchange joins or leaves, not for each new listing.
-    const res = await cached(`ranks:yahoo-caps:v3:${group}:${Math.round(symbols.length / 300)}`, DAY, async () => {
+    const res = await cached(`ranks:yahoo-caps:v4:${group}:${Math.round(symbols.length / 300)}`, DAY, async () => {
       const extra = AH_PAIRS.filter(([a]) => symbols.includes(a)).map(([, h]) => h);
       const quotes = await fetchYahooQuotes([...new Set([...symbols, ...extra])], 200);
       const fx = await fetchFxToUsd(Object.values(quotes).map((q) => q.currency));
@@ -325,7 +326,7 @@ async function rankCaps(group: string, symbols: string[]): Promise<{ file: RankF
       const notes: Record<string, string> = {};
       for (const symbol of symbols) {
         const q = quotes[symbol];
-        const rate = q ? fx[q.currency] : undefined;
+        const rate = q ? fx[capCurrency(q.currency)] : undefined;
         if (q?.marketCap && rate) caps[symbol] = q.marketCap * rate;
         if (q?.longName) names[symbol] = q.longName;
       }
@@ -364,9 +365,9 @@ async function fillSectors(region: RegionId, symbols: string[]): Promise<Record<
 
 /** Every feed with the views it belongs to, so a silent Shanghai does not put a warning on the US page. */
 const FEEDS: { key: string; load: () => Promise<ListingCompany[]>; regions: RegionId[] }[] = [
-  { key: "feed:nasdaq-us:v2", load: fetchUs, regions: ["world", "us"] },
-  { key: "feed:nordic:v2", load: fetchNordic, regions: ["world", "eu", "se"] },
-  { key: "feed:euronext:v1", load: fetchEuronext, regions: ["world", "eu"] },
+  { key: "feed:nasdaq-us:v3", load: fetchUs, regions: ["world", "us"] },
+  { key: "feed:nordic:v3", load: fetchNordic, regions: ["world", "eu", "se"] },
+  { key: "feed:euronext:v2", load: fetchEuronext, regions: ["world", "eu"] },
   { key: "feed:sse-main:v1", load: fetchShanghaiMain, regions: ["world", "cn"] },
   { key: "feed:sse-star:v1", load: fetchShanghaiStar, regions: ["world", "cn"] },
   { key: "feed:szse:v1", load: fetchShenzhen, regions: ["world", "cn"] },

@@ -2,6 +2,7 @@ import "server-only";
 import * as XLSX from "xlsx";
 import type { Observation } from "@/lib/types";
 import { fetchBytes, fetchText } from "../http";
+import { openBook } from "../workbook";
 import { fetchScb, scbLine } from "./scb";
 
 /** Unemployment rate of the Labour Force Survey for the country (00) and Stockholm county (01), by quarter. */
@@ -23,7 +24,7 @@ export async function fetchItNotices(): Promise<Observation[]> {
   const page = await fetchText(`${AF}/statistik/sok-statistik/tidigare-statistik-tidsserier`, {}, 15_000);
   const link = page.match(/\/download\/[^"\s]*\/web-varsel-bransch-\d{6}-\d{4}-\d{2}\.xlsx/)?.[0];
   if (!link) throw new Error("Arbetsförmedlingen: no workbook with notices on the page");
-  const book = XLSX.read(Buffer.from(await fetchBytes(`${AF}${link}`, {}, 20_000)));
+  const book = openBook(await fetchBytes(`${AF}${link}`, {}, 20_000));
   const people = new Map<string, number>();
   for (const name of book.SheetNames) {
     const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(book.Sheets[name], { header: 1, raw: true });

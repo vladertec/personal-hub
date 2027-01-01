@@ -68,6 +68,7 @@ export const INDEX_INDICATORS: IndicatorDef[] = [
   {
     key: "market_mood",
     baseline: 50,
+    scale: { min: 0, max: 100, low: 25, high: 75 },
     title: l("Fear and greed", "Страх і жадібність", "Страх и жадность"),
     regions: { us: [mood("mood", "Market mood")] },
     unavailable: usModel,

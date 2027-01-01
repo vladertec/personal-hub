@@ -3,6 +3,8 @@ import { isBrowserProvider } from "@/lib/data/access";
 import { cappedWeights, equalWeights, rebalancedBasket } from "@/lib/data/basket";
 import { salesGrowth, type SalesFile } from "@/lib/data/luxury";
 import { marketMood } from "@/lib/data/mood";
+import { soundObservations, soundTable } from "@/lib/data/check";
+import { backupsOf } from "@/lib/data/origins";
 import { applyTransform, presentSeries, rawKey } from "@/lib/data/present";
 import { fetchPublicSeries, fetchWorldBankTable } from "@/lib/data/publicSeries";
 import { DATA_VERSION } from "@/lib/dataVersion";
@@ -13,7 +15,7 @@ import { loadDaily } from "@/workspaces/crypto-intelligence/services/daily";
 import { AI_INDEX, AI_INDEX_FROM, rateOf, shareCount, type AiRegion } from "@/workspaces/world-statistics/config/aiIndex";
 import { LUXURY_SHARES } from "@/workspaces/world-statistics/config/luxury";
 import { fetchItAds } from "@/workspaces/sweden/services/jobtech";
-import { cached, HOUR, type Cached } from "./cache";
+import { cached, HOUR, type Cached, type CacheOptions } from "./cache";
 import { fetchBisTable } from "./providers/bis";
 import { fetchEmberEv, fetchEmberPower } from "./providers/ember";
 import {
@@ -29,6 +31,7 @@ import {
 } from "./providers/feeds";
 import { fetchAiCapability, fetchNewsMood, fetchRecessionOdds, fetchTpu } from "./providers/indices";
 import { brandInterest, fetchBagPrices, viewsOf } from "./providers/luxury";
+import { fetchBls, fetchTreasury, ORIGIN_FILES, ORIGIN_TABLES } from "./providers/origins";
 import { fetchOecdTable } from "./providers/sdmx";
 import { fetchItNotices, fetchJobless } from "./providers/sweden";
 import { fetchFred, fetchGprTable } from "./providers/simple";
@@ -46,14 +49,16 @@ const MINUTE = HOUR / 60;
  * platform's shared cache, then the publisher. An expired copy is still shown at
  * once while a new one loads, because the observation date stands beside it.
  */
-function remember<T>(key: string, ttlMs: number, fetcher: () => Promise<T>, minAgeMs = 10 * MINUTE): Promise<Cached<T>> {
+function remember<T>(key: string, ttlMs: number, fetcher: () => Promise<T>, minAgeMs = 10 * MINUTE, check?: CacheOptions<T>["check"]): Promise<Cached<T>> {
   const id = `${DATA_VERSION}:${key}`;
-  return cached(id, ttlMs, fetcher, { minAgeMs, failMs: 2 * MINUTE, swrMs: ttlMs * 6, shared: true });
+  return cached(id, ttlMs, fetcher, { minAgeMs, failMs: 2 * MINUTE, swrMs: ttlMs * 6, shared: true, check });
 }
+
+const series = (key: string, ttlMs: number, fetcher: () => Promise<Observation[]>, minAgeMs?: number) => remember(key, ttlMs, fetcher, minAgeMs, soundObservations);
 
 /** Publishers that ship one file for many series: download it once, then read a column. */
 async function column(key: string, ttlMs: number, fetcher: () => Promise<Table>, name: string, minAgeMs?: number): Promise<Cached<Observation[]>> {
-  const table = await remember(`table:${key}`, ttlMs, fetcher, minAgeMs);
+  const table = await remember(`table:${key}`, ttlMs, fetcher, minAgeMs, soundTable);
   const rows = table.data[name];
   if (!rows?.length) throw new Error(`${key}: no series ${name}`);
   return { ...table, data: rows };
@@ -98,9 +103,15 @@ async function aiIndex(region: AiRegion): Promise<Observation[]> {
   return rebalancedBasket(shares, AI_INDEX_FROM, (prices) => cappedWeights(prices.map((p, i) => (p ?? 0) * counts[i]), cap));
 }
 
+/** "2026-10-31" -> "2026-10-01", and the first month of the quarter for quarterly data. */
+function monthOf(date: string, freq: Frequency): string {
+  const month = Number(date.slice(5, 7));
+  return `${date.slice(0, 5)}${String(freq === "Q" ? month - ((month - 1) % 3) : month).padStart(2, "0")}-01`;
+}
+
 function loadRaw(spec: ProviderSpec, freq: Frequency): Promise<Cached<Observation[]>> {
   const ttl = refreshMs(freq);
-  const single = (fetcher: () => Promise<Observation[]>) => remember(rawKey(spec as SeriesSpec), ttl, fetcher);
+  const single = (fetcher: () => Promise<Observation[]>, every = ttl, minAgeMs?: number) => series(rawKey(spec as SeriesSpec), every, fetcher, minAgeMs);
 
   switch (spec.provider) {
     case "worldbank":
@@ -122,7 +133,7 @@ function loadRaw(spec: ProviderSpec, freq: Frequency): Promise<Cached<Observatio
     case "scb_jobless":
       return column("scb:jobless", DAY, fetchJobless, spec.region);
     case "af_notices":
-      return remember(rawKey(spec as SeriesSpec), DAY, fetchItNotices, HOUR);
+      return single(fetchItNotices, DAY, HOUR);
     case "ember_power":
       // 30 MB behind these two, so a refresh click reuses a copy from the last six hours.
       return column("ember:demand", DAY, fetchEmberPower, spec.area, 6 * HOUR);
@@ -131,9 +142,17 @@ function loadRaw(spec: ProviderSpec, freq: Frequency): Promise<Cached<Observatio
     case "fred":
       return single(() => fetchFred(spec.id));
     case "dbnomics":
-      return single(() => fetchDbnomics(spec.path));
+      return single(async () => {
+        const rows = await fetchDbnomics(spec.path);
+        return spec.monthStart ? rows.map(([date, v]): Observation => [monthOf(date, freq), v]) : rows;
+      });
+    case "origin": {
+      const table = ORIGIN_TABLES[spec.id];
+      if (table) return column(`origin:${table}`, 12 * HOUR, table === "bls" ? fetchBls : fetchTreasury, spec.id, 6 * HOUR);
+      return single(ORIGIN_FILES[spec.id], Math.max(ttl, 6 * HOUR), HOUR);
+    }
     case "portwatch":
-      return remember(rawKey(spec as SeriesSpec), 12 * HOUR, () => fetchChokepoint(spec.id), HOUR);
+      return single(() => fetchChokepoint(spec.id), 12 * HOUR, HOUR);
     case "nyfed_gscpi":
       return single(fetchGscpi);
     case "tpu":
@@ -141,7 +160,7 @@ function loadRaw(spec: ProviderSpec, freq: Frequency): Promise<Cached<Observatio
     case "nyfed_recession":
       return single(fetchRecessionOdds);
     case "sf_news":
-      return remember(rawKey(spec as SeriesSpec), DAY, fetchNewsMood, HOUR);
+      return single(fetchNewsMood, DAY, HOUR);
     case "epoch_ai":
       return column("epoch:eci", DAY, fetchAiCapability, spec.area, HOUR);
     case "market_mood":
@@ -149,15 +168,15 @@ function loadRaw(spec: ProviderSpec, freq: Frequency): Promise<Cached<Observatio
     case "luxury_sales":
       return Promise.resolve({ data: salesGrowth(salesFile as SalesFile, spec.of), savedAt: Date.parse(salesFile.updated), stale: false });
     case "luxury_basket":
-      return remember(rawKey(spec as SeriesSpec), ttl, luxuryBasket);
+      return single(luxuryBasket);
     case "ai_index":
-      return remember(rawKey(spec as SeriesSpec), ttl, () => aiIndex(spec.region), HOUR);
+      return single(() => aiIndex(spec.region), ttl, HOUR);
     case "cpb_trade":
       return column("cpb:trade", 12 * HOUR, fetchCpbTrade, spec.code, HOUR);
     case "pink_sheet":
       return column("worldbank:commodities", DAY, fetchPinkSheet, spec.column, HOUR);
     case "bag_prices":
-      return remember(rawKey(spec as SeriesSpec), DAY, fetchBagPrices, 6 * HOUR);
+      return single(fetchBagPrices, DAY, 6 * HOUR);
     case "brand_interest":
       return column("wiki:brands", DAY, () => brandInterest(async (path) => (await remember(`wiki:${path}`, 3 * DAY, () => viewsOf(path), DAY)).data), spec.brand, 6 * HOUR);
     case "defillama":
@@ -185,7 +204,7 @@ export async function resolveSeries(spec: SeriesSpec): Promise<SeriesResult> {
   let backup: SeriesResult | null = null;
   const errors: string[] = [];
 
-  for (const [i, candidate] of [spec as ProviderSpec, ...(spec.fallback ?? [])].entries()) {
+  for (const [i, candidate] of [spec as ProviderSpec, ...backupsOf(spec)].entries()) {
     try {
       const raw = await loadRaw(candidate, spec.freq);
       const observations = applyTransform(spec, raw.data);

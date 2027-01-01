@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { allSeries, getSeriesEntry } from "@/lib/data/registry";
 import { runWithFresh } from "@/lib/server/cache";
+import { locked } from "@/lib/server/door";
 import { responseHeaders } from "@/lib/server/headers";
 import { resolveSeries } from "@/lib/server/series";
 import type { SeriesBatchResponse, SeriesResult } from "@/lib/types";
@@ -13,6 +14,8 @@ const MAX_IDS = 8;
  * GET /api/series?list                        -> every known id, for the scripts in /scripts
  */
 export async function GET(req: NextRequest) {
+  const refused = await locked(req);
+  if (refused) return refused;
   const params = req.nextUrl.searchParams;
   if (params.has("list")) return NextResponse.json({ ids: allSeries().map((entry) => entry.id) });
 

@@ -1,5 +1,5 @@
 /** Raise when a downloaded series is read or corrected in a new way, so old copies on the server are not used. */
-export const DATA_VERSION = "v11";
+export const DATA_VERSION = "v12";
 
 /**
  * A fingerprint of the program, set by next.config.ts. Answers calculated here, and

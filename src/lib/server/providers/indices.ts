@@ -1,20 +1,15 @@
 import "server-only";
-import * as XLSX from "xlsx";
 import type { Observation } from "@/lib/types";
 import { fetchBytes, fetchText, parseCsv } from "../http";
+import { serialToIso, sheetRows } from "../workbook";
 
 /** Research indices that ship as one small file each. */
 
 type Table = Record<string, Observation[]>;
 
-export const serialToIso = (serial: number) => new Date(Math.round((serial - 25569) * 86_400_000)).toISOString().slice(0, 10);
 const monthOf = (serial: number) => `${serialToIso(serial).slice(0, 7)}-01`;
 
-async function sheet(url: string, name: string): Promise<Record<string, unknown>[]> {
-  const book = XLSX.read(Buffer.from(await fetchBytes(url, {}, 20_000)));
-  if (!book.Sheets[name]) throw new Error(`The sheet ${name} is missing: the file layout changed`);
-  return XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets[name]);
-}
+const sheet = async (url: string, name: string) => sheetRows<Record<string, unknown>>(await fetchBytes(url, {}, 20_000), name);
 
 const numbers = (rows: Record<string, unknown>[], date: string, value: string): [number, number][] =>
   rows.flatMap((row): [number, number][] => (typeof row[date] === "number" && typeof row[value] === "number" ? [[row[date], row[value]]] : []));

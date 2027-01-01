@@ -1,10 +1,38 @@
-import type { IndicatorResponse, RegionId, SeriesBatchResponse, SeriesResult } from "@/lib/types";
-import type { SeriesSpec } from "@/lib/server/providers/specs";
-import { getIndicator } from "@/workspaces/world-statistics/config/indicators";
-import { isBrowserProvider } from "./access";
-import { applyTransform, presentSeries } from "./present";
-import { fetchPublicSeries } from "./publicSeries";
-import { getSeriesEntry } from "./registry";
+import type { IndicatorResponse, SeriesBatchResponse, SeriesResult } from "@/lib/types";
+import { askedPause, growingPause } from "./http";
+import { toLogin } from "@/lib/door";
+import { takeEarly } from "@/lib/early";
+
+const TRIES = 3;
+/** Longer than the slowest route may take. */
+const PATIENCE = 65_000;
+/** A server that asks for a longer pause than this gets it: the page tries again later. */
+const LONGEST_PAUSE = 8_000;
+const PASSING = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+/** Up to three tries with a growing pause, for a lost connection and for answers that a second try can change. */
+async function askServer(url: string, cache: RequestCache): Promise<Response> {
+  const early = await takeEarly(url);
+  if (early && !PASSING.has(early.status)) return early;
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt === TRIES - 1;
+    let pause = growingPause(attempt, 400);
+    try {
+      const res = await fetch(url, { cache, signal: AbortSignal.timeout(PATIENCE) });
+      if (last || !PASSING.has(res.status)) return res;
+      pause = Math.max(pause, askedPause(res.headers.get("retry-after")));
+      if (pause > LONGEST_PAUSE) return res;
+    } catch (error) {
+      if (last || !navigator.onLine) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pause));
+  }
+}
+
+const ages = new WeakMap<object, number>();
+
+/** How long ago the server made this answer. A copy kept near the reader says so in its `Age` header. */
+export const ageOf = (body: unknown): number => (body && typeof body === "object" ? (ages.get(body) ?? 0) : 0);
 
 /**
  * Loads one dashboard response.
@@ -16,77 +44,27 @@ import { getSeriesEntry } from "./registry";
 export async function fetchDashboard(url: string, opts?: { fresh?: boolean }): Promise<unknown> {
   const requestUrl = opts?.fresh ? `${url}${url.includes("?") ? "&" : "?"}refresh=${Date.now()}` : url;
   let body: unknown;
+  let age = 0;
   try {
-    const res = await fetch(requestUrl, { redirect: "manual", cache: opts?.fresh ? "no-store" : "default" });
-    if (res.type === "opaqueredirect") return signInAgain();
+    const res = await askServer(requestUrl, opts?.fresh ? "no-store" : "default");
+    if (res.status === 401) return toLogin();
     body = await res.json();
+    age = (Number(res.headers.get("age")) || 0) * 1000;
     if (!res.ok) throw new Error((body as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
   } catch (error) {
-    const rescued = await loadWithoutServer(url);
+    const rescued = url.startsWith("/api/indicator") ? await import("./repair").then((m) => m.loadWithoutServer(url)).catch(() => null) : null;
     if (rescued) return rescued;
     throw error;
   }
+  const answer = await repaired(url, body).catch(() => body);
+  if (age && answer && typeof answer === "object") ages.set(answer, age);
+  return answer;
+}
 
-  if (url.startsWith("/api/indicator")) return repairIndicator(url, body as IndicatorResponse);
-  if (url.startsWith("/api/series")) return repairBatch(body as SeriesBatchResponse);
+const incomplete = (series: SeriesResult) => !!series.error || series.stale;
+
+async function repaired(url: string, body: unknown): Promise<unknown> {
+  if (url.startsWith("/api/indicator") && (body as IndicatorResponse).series.some(incomplete)) return (await import("./repair")).repairIndicator(url, body as IndicatorResponse);
+  if (url.startsWith("/api/series") && Object.values((body as SeriesBatchResponse).series).some(incomplete)) return (await import("./repair")).repairBatch(body as SeriesBatchResponse);
   return body;
-}
-
-/**
- * The routes never redirect. Only the sign-in in front of a private deployment does, once the
- * session has ended: a reload takes the visitor there and back.
- */
-function signInAgain(): Promise<never> {
-  window.location.reload();
-  return new Promise(() => undefined);
-}
-
-const needsRepair = (series: SeriesResult) => !!series.error || series.stale;
-
-async function fromPublisher(spec: SeriesSpec | undefined): Promise<SeriesResult | null> {
-  if (!spec || !isBrowserProvider(spec.provider)) return null;
-  try {
-    const observations = applyTransform(spec, await fetchPublicSeries(spec));
-    if (observations.length === 0) return null;
-    return presentSeries(spec, observations, { fetchedAt: new Date().toISOString(), stale: false });
-  } catch {
-    return null;
-  }
-}
-
-function indicatorSpecs(url: string): SeriesSpec[] {
-  const params = new URL(url, "http://localhost").searchParams;
-  const def = getIndicator(params.get("key") ?? "");
-  if (params.get("compare") === "1") return def?.compare ?? [];
-  return def?.regions[params.get("region") as RegionId] ?? [];
-}
-
-async function repairIndicator(url: string, body: IndicatorResponse): Promise<IndicatorResponse> {
-  if (!body.series.some(needsRepair)) return body;
-  const specs = indicatorSpecs(url);
-  const series = await Promise.all(body.series.map(async (s, i) => (needsRepair(s) ? ((await fromPublisher(specs[i])) ?? s) : s)));
-  return { ...body, series, status: series.some((s) => s.observations.length > 0) ? "ok" : body.status };
-}
-
-async function repairBatch(body: SeriesBatchResponse): Promise<SeriesBatchResponse> {
-  const entries = await Promise.all(
-    Object.entries(body.series).map(async ([id, s]) => [id, needsRepair(s) ? ((await fromPublisher(getSeriesEntry(id)?.spec)) ?? s) : s] as const),
-  );
-  return { ...body, series: Object.fromEntries(entries) };
-}
-
-/** The route itself did not answer. Works only when every series can be read from the browser. */
-async function loadWithoutServer(url: string): Promise<IndicatorResponse | null> {
-  if (!url.startsWith("/api/indicator")) return null;
-  const specs = indicatorSpecs(url);
-  if (specs.length === 0) return null;
-  const series = await Promise.all(specs.map(fromPublisher));
-  if (series.some((s) => s === null)) return null;
-  const params = new URL(url, "http://localhost").searchParams;
-  return {
-    key: params.get("key") ?? "",
-    region: params.get("compare") === "1" ? "compare" : (params.get("region") as RegionId),
-    status: "ok",
-    series: series as SeriesResult[],
-  };
 }

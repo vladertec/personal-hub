@@ -279,6 +279,7 @@ const CORE: IndicatorDef[] = [
   },
   {
     key: "drawdown",
+    ink: "red",
     title: l("Distance from record high", "Відстань від рекорду", "Расстояние от рекорда"),
     regions: {
       us: [yahooDrawdown("^GSPC", "S&P 500", "United States")],

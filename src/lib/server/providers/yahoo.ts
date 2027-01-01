@@ -1,10 +1,23 @@
 import "server-only";
 import type { Observation, PeriodId } from "@/lib/types";
 import { periodStart } from "@/lib/periods";
-import { fetchJson } from "../http";
+import { fetchJson, inTime } from "../http";
 
 const UA = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36" };
-const BASE = "https://query1.finance.yahoo.com";
+const HOSTS = ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"];
+
+/**
+ * Yahoo answers at two addresses. The second is asked when the first is down, not when Yahoo says
+ * "too many requests". It usually needs half a second, so a page does not wait long for silence.
+ */
+async function yahooJson<T>(path: string, headers: Record<string, string>): Promise<T> {
+  try {
+    return await fetchJson<T>(HOSTS[0] + path, { headers }, 5_000);
+  } catch (error) {
+    if (isYahooLimitedError(error) || /HTTP 4\d\d/.test(String(error))) throw error;
+    return fetchJson<T>(HOSTS[1] + path, { headers }, 3_000);
+  }
+}
 
 export interface YahooHistory {
   symbol: string;
@@ -97,18 +110,19 @@ function noteFailure(err: unknown) {
 async function getSession(force = false) {
   assertReady();
   if (!force && session && Date.now() - session.at < 30 * 60 * 1000) return session;
-  const res = await fetch("https://fc.yahoo.com", { headers: UA, redirect: "manual", signal: AbortSignal.timeout(8_000) });
-  const cookie = (res.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
-  const crumbRes = await fetch(`${BASE}/v1/test/getcrumb`, {
-    headers: { ...UA, Cookie: cookie },
-    signal: AbortSignal.timeout(8_000),
+  const cookie = await inTime("https://fc.yahoo.com", 5_000, async (signal) => {
+    const res = await fetch("https://fc.yahoo.com", { headers: UA, redirect: "manual", signal });
+    return (res.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
   });
-  const crumb = await crumbRes.text();
-  if (crumbRes.status === 429) {
+  const { status, crumb } = await inTime(HOSTS[0], 5_000, async (signal) => {
+    const res = await fetch(`${HOSTS[0]}/v1/test/getcrumb`, { headers: { ...UA, Cookie: cookie }, signal });
+    return { status: res.status, crumb: await res.text() };
+  });
+  if (status === 429) {
     cooldownUntil = Date.now() + 60_000;
     throw new Error("Yahoo rate limited");
   }
-  if (!crumbRes.ok || !crumb || crumb.includes("<")) throw new Error("Yahoo crumb unavailable");
+  if (status !== 200 || !crumb || crumb.includes("<")) throw new Error("Yahoo crumb unavailable");
   session = { cookie, crumb, at: Date.now() };
   return session;
 }
@@ -120,10 +134,10 @@ async function loadHistory(symbol: string, period: PeriodId, interval: string): 
   const from = Math.max(periodStart(period).getTime(), OLDEST);
   const p1 = Math.floor(from / 1000) - lookbackSec;
   const p2 = Math.floor(Date.now() / 1000);
-  const url = `${BASE}/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${p1}&period2=${p2}&interval=${interval}`;
+  const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${p1}&period2=${p2}&interval=${interval}`;
   let json: ChartResponse;
   try {
-    json = await fetchJson<ChartResponse>(url, { headers: UA });
+    json = await yahooJson<ChartResponse>(path, UA);
   } catch (err) {
     noteFailure(err);
     throw err;
@@ -138,7 +152,8 @@ async function loadHistory(symbol: string, period: PeriodId, interval: string): 
   const points: Observation[] = [];
   (r.timestamp ?? []).forEach((ts, i) => {
     const c = closes[i];
-    if (c == null) return;
+    // A close of zero is a gap in the file. A negative one is not: oil ended a day of 2020 below zero.
+    if (!c) return;
     // Intraday is real UTC, so New York and Shanghai can share one axis.
     // A daily bar keeps the exchange's calendar date. "2026-10-27" is that trading day.
     const date = intraday
@@ -201,9 +216,9 @@ interface QuoteRow {
 async function quoteChunk(symbols: string[], forceSession: boolean): Promise<QuoteRow[]> {
   const s = await getSession(forceSession);
   try {
-    const json = await fetchJson<{ quoteResponse: { result: QuoteRow[] } }>(
-      `${BASE}/v7/finance/quote?symbols=${symbols.map(encodeURIComponent).join(",")}&crumb=${encodeURIComponent(s.crumb)}`,
-      { headers: { ...UA, Cookie: s.cookie } },
+    const json = await yahooJson<{ quoteResponse: { result: QuoteRow[] } }>(
+      `/v7/finance/quote?symbols=${symbols.map(encodeURIComponent).join(",")}&crumb=${encodeURIComponent(s.crumb)}`,
+      { ...UA, Cookie: s.cookie },
     );
     return json.quoteResponse.result ?? [];
   } catch (err) {
@@ -250,9 +265,9 @@ export async function fetchYahooSectors(symbols: string[]): Promise<Record<strin
   const s = await getSession();
   const pairs = await mapLimit(symbols, 5, async (symbol) => {
     try {
-      const json = await fetchJson<{ quoteSummary?: { result?: { assetProfile?: { sector?: string } }[] } }>(
-        `${BASE}/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=assetProfile&crumb=${encodeURIComponent(s.crumb)}`,
-        { headers: { ...UA, Cookie: s.cookie } },
+      const json = await yahooJson<{ quoteSummary?: { result?: { assetProfile?: { sector?: string } }[] } }>(
+        `/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=assetProfile&crumb=${encodeURIComponent(s.crumb)}`,
+        { ...UA, Cookie: s.cookie },
       );
       return [symbol, json.quoteSummary?.result?.[0]?.assetProfile?.sector ?? ""] as const;
     } catch (err) {

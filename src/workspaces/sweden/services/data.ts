@@ -1,6 +1,6 @@
 import "server-only";
 import { DATA_VERSION } from "@/lib/dataVersion";
-import { cached, HOUR, type Cached } from "@/lib/server/cache";
+import { cached, HOUR, type Cached, type CacheOptions } from "@/lib/server/cache";
 import { fetchJson } from "@/lib/server/http";
 import { fetchScb } from "@/lib/server/providers/scb";
 import { AI_GROUPS, AI_TOPICS, ROLES, roleById, SKILLS, TRAITS, type Area, type Skill, type Trait } from "../config/ads";
@@ -12,8 +12,8 @@ import { newAds, newestAds, openAds, openAdsWithAny, type AdsFilter } from "./jo
 const DAY = 24 * HOUR;
 
 /** One download per key. An older copy is shown at once while a new one loads. */
-async function keep<T extends object>(key: string, ttlMs: number, load: () => Promise<T>, minAgeMs = HOUR / 6): Promise<Kept<T>> {
-  const copy: Cached<T> = await cached(`${DATA_VERSION}:sweden:${key}`, ttlMs, load, { minAgeMs, failMs: HOUR / 30, swrMs: ttlMs * 6, shared: true });
+async function keep<T extends object>(key: string, ttlMs: number, load: () => Promise<T>, minAgeMs = HOUR / 6, check?: CacheOptions<T>["check"]): Promise<Kept<T>> {
+  const copy: Cached<T> = await cached(`${DATA_VERSION}:sweden:${key}`, ttlMs, load, { minAgeMs, failMs: HOUR / 30, swrMs: ttlMs * 6, shared: true, check });
   return { ...copy.data, fetchedAt: new Date(copy.savedAt).toISOString(), stale: copy.stale };
 }
 
@@ -54,7 +54,13 @@ async function countAds(area: Area): Promise<AdsData> {
   return { open, month: `${addMonths(until, -1)}-01`, recent, before, roles, skills, topics, traits: Object.fromEntries(traits) as AdsData["traits"] };
 }
 
-export const getAds = (area: Area): Promise<AdsResponse> => keep(`ads:${area}:${lastFullMonth()}`, 6 * HOUR, () => countAds(area));
+/** The market does not lose four of five ads between two counts. A search that was understood differently does. */
+function soundAds(loaded: AdsData, before?: AdsData): AdsData {
+  if (!(loaded.open > 0) || !(loaded.recent > 0) || (before && loaded.open < before.open / 5)) throw new Error(`Arbetsförmedlingen counted ${loaded.open} ads`);
+  return loaded;
+}
+
+export const getAds = (area: Area): Promise<AdsResponse> => keep(`ads:${area}:${lastFullMonth()}`, 6 * HOUR, () => countAds(area), undefined, soundAds);
 
 export const PAGE = 20;
 /** The service lists the first two thousand ads of a search at most. */

@@ -1,7 +1,7 @@
 const TIMEOUT_MS = 9_000;
 
 /** Failures that a second try can fix. A 404 or a 403 is an answer, not a glitch. */
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(
     readonly status: number,
     url: string,
@@ -18,9 +18,33 @@ class HttpError extends Error {
 const active = new Map<string, number>();
 const queues = new Map<string, (() => void)[]>();
 const MAX_PER_HOST = 6;
-/** FRED asks for restraint and leaves some servers without any answer. After one such silence nobody waits for it again until the pause is over. */
-const CAREFUL: Record<string, { atOnce: number; pauseMs: number }> = { "fred.stlouisfed.org": { atOnce: 2, pauseMs: 10 * 60_000 } };
+/**
+ * Publishers that ask for restraint. After one failure nobody asks them again until the pause is over.
+ * FRED leaves some servers without any answer; an error it does send may pass at once. The OECD counts
+ * the calls of an hour, and asking again during its outage would only close the door for longer.
+ */
+const CAREFUL: Record<string, { atOnce: number; pauseMs: number; afterErrors?: boolean }> = {
+  "fred.stlouisfed.org": { atOnce: 2, pauseMs: 10 * 60_000 },
+  "sdmx.oecd.org": { atOnce: 1, pauseMs: 10 * 60_000, afterErrors: true },
+};
+/** Any other host gets a short rest after this many failures in a row, so that a list of sixty shares does not wait for each of them. */
+const FAILURES_IN_A_ROW = 5;
+const REST_MS = 30_000;
+/** A publisher that asks to wait is left alone for that long, within reason. */
+const LONGEST_WAIT_MS = 60 * 60_000;
+const failuresInARow = new Map<string, number>();
 const silentUntil = new Map<string, number>();
+
+function noteFailure(host: string, error: unknown) {
+  // "Not found" is an answer. A dead line, a server error and "too many requests" are not.
+  if (error instanceof HttpError && !error.retryable) return void failuresInARow.delete(host);
+  const count = (failuresInARow.get(host) ?? 0) + 1;
+  const careful = CAREFUL[host];
+  const rest = careful && (careful.afterErrors || !(error instanceof HttpError)) ? careful.pauseMs : count >= FAILURES_IN_A_ROW ? REST_MS : 0;
+  const pause = Math.max(rest, error instanceof HttpError ? Math.min(error.waitMs, LONGEST_WAIT_MS) : 0);
+  failuresInARow.set(host, pause ? 0 : count);
+  if (pause) silentUntil.set(host, Date.now() + pause);
+}
 
 /** A few calls at a time to one publisher, so a full page does not look like a flood. */
 async function withHostSlot<T>(url: string, fn: () => Promise<T>): Promise<T> {
@@ -49,13 +73,46 @@ function withReason(error: unknown, url: string): unknown {
   return cause ? new Error(`${new URL(url).hostname}: ${cause.code ?? cause.message}`, { cause: error }) : error;
 }
 
-async function fetchOnce(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
-  const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) }).catch((error) => {
-    throw withReason(error, url);
+/**
+ * Runs `work` until the time is up, and then fails whatever it is doing. The clock is our own: in Node a body
+ * that stops halfway can outlive AbortSignal.timeout, and whoever waits for it would wait for ever.
+ */
+export async function inTime<T>(url: string, ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${new URL(url).hostname}: no answer in ${Math.round(ms / 1000)} s`));
+      controller.abort();
+    }, ms);
   });
-  if (!res.ok) throw new HttpError(res.status, url, (Number(res.headers.get("retry-after")) || 0) * 1000);
-  return res;
+  try {
+    return await Promise.race([work(controller.signal), late]);
+  } catch (error) {
+    throw withReason(error, url);
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
+/** One call with its answer read to the end. */
+const fetchOnce = <T>(url: string, init: RequestInit, timeoutMs: number, read: (res: Response) => Promise<T>): Promise<T> =>
+  inTime(url, timeoutMs, async (signal) => {
+    const res = await fetch(url, { ...init, cache: "no-store", signal });
+    if (!res.ok) throw new HttpError(res.status, url, askedPause(res.headers.get("retry-after")));
+    return read(res);
+  });
+
+/** "Retry-After" is a number of seconds or a date. */
+export function askedPause(header: string | null, now = Date.now()): number {
+  if (!header) return 0;
+  const seconds = Number(header);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - now;
+  return ms > 0 ? ms : 0;
+}
+
+/** 0.25, 0.75, 2.25 seconds and so on, each up to half longer, so that many callers do not come back at the same moment. */
+export const growingPause = (attempt: number, first = 250) => first * 3 ** attempt * (1 + Math.random() / 2);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -73,16 +130,18 @@ async function request<T>(url: string, init: RequestInit, budgetMs: number, read
       const remain = budgetMs - (Date.now() - started);
       if (attempt > 0 && remain < 1_500) break;
       try {
-        return await read(await fetchOnce(url, init, remain));
+        const body = await fetchOnce(url, init, remain, read);
+        failuresInARow.delete(host);
+        return body;
       } catch (err) {
         lastError = err;
         if (attempt === 2 || (err instanceof HttpError && !err.retryable)) break;
-        const pause = Math.max(250 * 3 ** attempt, err instanceof HttpError ? err.waitMs : 0);
+        const pause = Math.max(growingPause(attempt), err instanceof HttpError ? err.waitMs : 0);
         if (pause > budgetMs - (Date.now() - started) - 1_500) break;
         await wait(pause);
       }
     }
-    if (CAREFUL[host] && !(lastError instanceof HttpError)) silentUntil.set(host, Date.now() + CAREFUL[host].pauseMs);
+    noteFailure(host, lastError);
     throw lastError;
   });
 }

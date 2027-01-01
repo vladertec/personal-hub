@@ -148,7 +148,7 @@ export const MARKET_COMPANIES: Company[] = [
   // China
   ...(
     [
-      ["0700.HK", "Tencent", "communications", HK], ["9988.HK", "Alibaba", "consumer", HK_SECONDARY], ["3690.HK", "Meituan", "consumer", HK], ["1810.HK", "Xiaomi", "technology", HK], ["9999.HK", "NetEase", "communications", HK_SECONDARY],
+      ["0700.HK", "Tencent", "communications", HK], ["9988.HK", "Alibaba", "consumer", HK_SECONDARY], ["3690.HK", "Meituan", "consumer", HK], ["1810.HK", "Xiaomi", "technology", HK], ["9999.HK", "NetEase", "communications", HK_SECONDARY], ["9618.HK", "JD.com", "consumer", HK_SECONDARY], ["9633.HK", "Nongfu Spring", "consumer", HK], ["9961.HK", "Trip.com", "consumer", HK_SECONDARY], ["2020.HK", "ANTA Sports", "consumer", HK], ["PDD", "PDD Holdings", "consumer", "Chinese company, Nasdaq listing"],
       ["600519.SS", "Kweichow Moutai", "consumer"], ["000858.SZ", "Wuliangye Yibin", "consumer"], ["000333.SZ", "Midea Group", "consumer"], ["002594.SZ", "BYD", "consumer"],
       ["300750.SZ", "CATL", "industrials"], ["600031.SS", "Sany Heavy Industry", "industrials"], ["601766.SS", "CRRC", "industrials"],
       ["601398.SS", "ICBC", "financials"], ["601939.SS", "China Construction Bank", "financials"], ["601318.SS", "Ping An Insurance", "financials"], ["600036.SS", "China Merchants Bank", "financials"], ["600030.SS", "CITIC Securities", "financials"],
@@ -165,19 +165,20 @@ export const MARKET_COMPANIES: Company[] = [
   // EU-27
   ...(
     [
-      ["ASML.AS", "ASML", "technology", "NL"], ["SAP.DE", "SAP", "technology", "DE"], ["IFX.DE", "Infineon", "technology", "DE"], ["PRX.AS", "Prosus", "technology", "NL"],
-      ["DTE.DE", "Deutsche Telekom", "communications", "DE"],
-      ["MC.PA", "LVMH", "consumer", "FR"], ["RMS.PA", "Hermès", "consumer", "FR"], ["OR.PA", "L'Oréal", "consumer", "FR"], ["ITX.MC", "Inditex", "consumer", "ES"], ["ABI.BR", "AB InBev", "consumer", "BE"], ["MBG.DE", "Mercedes-Benz", "consumer", "DE"], ["VOW3.DE", "Volkswagen (pref.)", "consumer", "DE"],
-      ["ALV.DE", "Allianz", "financials", "DE"], ["MUV2.DE", "Munich Re", "financials", "DE"], ["BNP.PA", "BNP Paribas", "financials", "FR"], ["SAN.MC", "Banco Santander", "financials", "ES"], ["ISP.MI", "Intesa Sanpaolo", "financials", "IT"], ["UCG.MI", "UniCredit", "financials", "IT"], ["INGA.AS", "ING", "financials", "NL"],
-      ["TTE.PA", "TotalEnergies", "energy", "FR"], ["ENI.MI", "Eni", "energy", "IT"],
-      ["NOVO-B.CO", "Novo Nordisk", "healthcare", "DK"], ["SAN.PA", "Sanofi", "healthcare", "FR"], ["ARGX.BR", "argenx", "healthcare", "NL"],
+      ["ASML.AS", "ASML", "technology", "NL"], ["SAP.DE", "SAP", "technology", "DE"], ["IFX.DE", "Infineon", "technology", "DE"], ["PRX.AS", "Prosus", "technology", "NL"], ["ACN", "Accenture", "technology", "IE"],
+      ["DTE.DE", "Deutsche Telekom", "communications", "DE"], ["SPOT", "Spotify", "communications", "LU"],
+      ["MC.PA", "LVMH", "consumer", "FR"], ["RMS.PA", "Hermès", "consumer", "FR"], ["OR.PA", "L'Oréal", "consumer", "FR"], ["ITX.MC", "Inditex", "consumer", "ES"], ["ABI.BR", "AB InBev", "consumer", "BE"], ["MBG.DE", "Mercedes-Benz", "consumer", "DE"], ["VOW3.DE", "Volkswagen (pref.)", "consumer", "DE"], ["BMW.DE", "BMW", "consumer", "DE"], ["P911.DE", "Porsche AG", "consumer", "DE"], ["HEN3.DE", "Henkel", "consumer", "DE"],
+      ["ALV.DE", "Allianz", "financials", "DE"], ["MUV2.DE", "Munich Re", "financials", "DE"], ["BNP.PA", "BNP Paribas", "financials", "FR"], ["SAN.MC", "Banco Santander", "financials", "ES"], ["ISP.MI", "Intesa Sanpaolo", "financials", "IT"], ["UCG.MI", "UniCredit", "financials", "IT"], ["INGA.AS", "ING", "financials", "NL"], ["BBVA.MC", "BBVA", "financials", "ES"], ["CABK.MC", "CaixaBank", "financials", "ES"], ["DB1.DE", "Deutsche Börse", "financials", "DE"], ["DBK.DE", "Deutsche Bank", "financials", "DE"], ["EBS.VI", "Erste Group", "financials", "AT"], ["CBK.DE", "Commerzbank", "financials", "DE"], ["HNR1.DE", "Hannover Re", "financials", "DE"],
+      ["TTE.PA", "TotalEnergies", "energy", "FR"], ["ENI.MI", "Eni", "energy", "IT"], ["PKN.WA", "Orlen", "energy", "PL"], ["REP.MC", "Repsol", "energy", "ES"],
+      ["NOVO-B.CO", "Novo Nordisk", "healthcare", "DK"], ["SAN.PA", "Sanofi", "healthcare", "FR"], ["ARGX.BR", "argenx", "healthcare", "NL"], ["MDT", "Medtronic", "healthcare", "IE"], ["MRK.DE", "Merck KGaA", "healthcare", "DE"], ["BAYN.DE", "Bayer", "healthcare", "DE"], ["SHL.DE", "Siemens Healthineers", "healthcare", "DE"],
       ["SIE.DE", "Siemens", "industrials", "DE"], ["SU.PA", "Schneider Electric", "industrials", "FR"], ["AIR.PA", "Airbus", "industrials", "NL"], ["SAF.PA", "Safran", "industrials", "FR"], ["RHM.DE", "Rheinmetall", "industrials", "DE"], ["DSV.CO", "DSV", "industrials", "DK"], ["ATCO-A.ST", "Atlas Copco", "industrials", "SE"], ["VOLV-B.ST", "Volvo", "industrials", "SE"],
+      ["ENR.DE", "Siemens Energy", "industrials", "DE"], ["ETN", "Eaton", "industrials", "IE"], ["TT", "Trane Technologies", "industrials", "IE"], ["JCI", "Johnson Controls", "industrials", "IE"], ["DHL.DE", "DHL", "industrials", "DE"], ["AENA.MC", "Aena", "industrials", "ES"], ["FER.MC", "Ferrovial", "industrials", "NL"],
       ["ERIC-B.ST", "Ericsson", "technology", "SE"], ["HEXA-B.ST", "Hexagon", "technology", "SE"],
       ["HM-B.ST", "H&M", "consumer", "SE"], ["ESSITY-B.ST", "Essity", "consumer", "SE"],
       ["INVE-B.ST", "Investor AB", "financials", "SE"], ["SEB-A.ST", "SEB", "financials", "SE"], ["SHB-A.ST", "Handelsbanken", "financials", "SE"],
       ["SAND.ST", "Sandvik", "industrials", "SE"], ["ASSA-B.ST", "Assa Abloy", "industrials", "SE"],
-      ["AI.PA", "Air Liquide", "materials", "FR"], ["BAS.DE", "BASF", "materials", "DE"],
-      ["IBE.MC", "Iberdrola", "utilities", "ES"], ["ENEL.MI", "Enel", "utilities", "IT"],
+      ["AI.PA", "Air Liquide", "materials", "FR"], ["BAS.DE", "BASF", "materials", "DE"], ["HEI.DE", "Heidelberg Materials", "materials", "DE"],
+      ["IBE.MC", "Iberdrola", "utilities", "ES"], ["ENEL.MI", "Enel", "utilities", "IT"], ["ELE.MC", "Endesa", "utilities", "ES"], ["EOAN.DE", "E.ON", "utilities", "DE"], ["RWE.DE", "RWE", "utilities", "DE"],
     ] as const
   ).map(([symbol, name, group, country]): Company => ({ symbol, name, group, bucket: "eu", country })),
 
@@ -191,15 +192,19 @@ export const MARKET_COMPANIES: Company[] = [
     ] as const
   ).map(([symbol, name, group, listingNote]): Company => ({ symbol, name, group, bucket: "row", country: "UA", listingNote })),
 
-  // Rest of world (Worldwide view only)
+  // Rest of world (Worldwide view only): the companies worth about 90 billion dollars or more, because these exchanges publish no open list.
   ...(
     [
-      ["2330.TW", "TSMC", "technology", "TW"], ["005930.KS", "Samsung Electronics", "technology", "KR"], ["6758.T", "Sony", "technology", "JP"],
-      ["7203.T", "Toyota", "consumer", "JP"], ["NESN.SW", "Nestlé", "consumer", "CH"],
+      ["2330.TW", "TSMC", "technology", "TW"], ["005930.KS", "Samsung Electronics", "technology", "KR"], ["6758.T", "Sony", "technology", "JP"], ["000660.KS", "SK hynix", "technology", "KR"], ["2454.TW", "MediaTek", "technology", "TW"], ["2317.TW", "Foxconn", "technology", "TW"], ["6857.T", "Advantest", "technology", "JP"], ["6861.T", "Keyence", "technology", "JP"], ["8035.T", "Tokyo Electron", "technology", "JP"], ["ARM", "Arm Holdings", "technology", "GB"], ["SHOP.TO", "Shopify", "technology", "CA"], ["TCS.NS", "Tata Consultancy Services", "technology", "IN"],
+      ["9984.T", "SoftBank Group", "communications", "JP"], ["9432.T", "NTT", "communications", "JP"], ["BHARTIARTL.NS", "Bharti Airtel", "communications", "IN"],
+      ["6501.T", "Hitachi", "industrials", "JP"], ["8058.T", "Mitsubishi Corporation", "industrials", "JP"], ["8001.T", "ITOCHU", "industrials", "JP"], ["6098.T", "Recruit", "industrials", "JP"], ["RR.L", "Rolls-Royce", "industrials", "GB"], ["ABBN.SW", "ABB", "industrials", "CH"],
+      ["7203.T", "Toyota", "consumer", "JP"], ["NESN.SW", "Nestlé", "consumer", "CH"], ["9983.T", "Fast Retailing", "consumer", "JP"], ["ULVR.L", "Unilever", "consumer", "GB"], ["BATS.L", "British American Tobacco", "consumer", "GB"], ["CFR.SW", "Richemont", "consumer", "CH"],
       ["8306.T", "Mitsubishi UFJ", "financials", "JP"], ["HDFCBANK.NS", "HDFC Bank", "financials", "IN"], ["HSBA.L", "HSBC", "financials", "GB"], ["RY.TO", "Royal Bank of Canada", "financials", "CA"], ["CBA.AX", "Commonwealth Bank", "financials", "AU"],
-      ["2222.SR", "Saudi Aramco", "energy", "SA"], ["SHEL.L", "Shell", "energy", "GB"], ["RELIANCE.NS", "Reliance Industries", "energy", "IN"],
-      ["AZN.L", "AstraZeneca", "healthcare", "GB"], ["NOVN.SW", "Novartis", "healthcare", "CH"],
-      ["BHP.AX", "BHP", "materials", "AU"], ["VALE3.SA", "Vale", "materials", "BR"],
+      ["8316.T", "Sumitomo Mitsui Financial", "financials", "JP"], ["8411.T", "Mizuho", "financials", "JP"], ["8766.T", "Tokio Marine", "financials", "JP"], ["ICICIBANK.NS", "ICICI Bank", "financials", "IN"], ["SBIN.NS", "State Bank of India", "financials", "IN"], ["UBSG.SW", "UBS", "financials", "CH"], ["ZURN.SW", "Zurich Insurance", "financials", "CH"], ["CB", "Chubb", "financials", "CH"], ["D05.SI", "DBS", "financials", "SG"], ["1299.HK", "AIA", "financials", "HK"], ["1120.SR", "Al Rajhi Bank", "financials", "SA"],
+      ["TD.TO", "Toronto-Dominion Bank", "financials", "CA"], ["BN.TO", "Brookfield", "financials", "CA"], ["BMO.TO", "Bank of Montreal", "financials", "CA"], ["BNS.TO", "Scotiabank", "financials", "CA"], ["CM.TO", "CIBC", "financials", "CA"],
+      ["2222.SR", "Saudi Aramco", "energy", "SA"], ["SHEL.L", "Shell", "energy", "GB"], ["RELIANCE.NS", "Reliance Industries", "energy", "IN"], ["BP.L", "BP", "energy", "GB"], ["ENB.TO", "Enbridge", "energy", "CA"], ["CNQ.TO", "Canadian Natural", "energy", "CA"], ["PETR4.SA", "Petrobras", "energy", "BR"], ["EQNR.OL", "Equinor", "energy", "NO"],
+      ["AZN.L", "AstraZeneca", "healthcare", "GB"], ["NOVN.SW", "Novartis", "healthcare", "CH"], ["RO.SW", "Roche", "healthcare", "CH"], ["GSK.L", "GSK", "healthcare", "GB"],
+      ["BHP.AX", "BHP", "materials", "AU"], ["RIO.L", "Rio Tinto", "materials", "GB"], ["VALE3.SA", "Vale", "materials", "BR"],
     ] as const
   ).map(([symbol, name, group, country]): Company => ({ symbol, name, group, bucket: "row", country })),
 ];

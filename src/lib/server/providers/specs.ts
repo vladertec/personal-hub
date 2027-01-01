@@ -1,5 +1,6 @@
 import type { SalesOf } from "@/lib/data/luxury";
 import type { MoodPart } from "@/lib/data/mood";
+import type { OriginId } from "@/lib/data/origins";
 import type { Frequency } from "@/lib/types";
 
 /** Where a series comes from. Each variant maps to one provider module. */
@@ -12,8 +13,10 @@ export type ProviderSpec =
   /** BIS bulk download. `key` is the "Series" column of the file, e.g. "Q:SE:H". */
   | { provider: "bis"; file: BisFile; key: string }
   | { provider: "oecd"; flow: string; key: string; area: string }
-  /** DBnomics mirror of an official dataset. Used only as a same-series fallback. */
-  | { provider: "dbnomics"; path: string }
+  /** DBnomics mirror of an official dataset. Used only as a same-series fallback. `monthStart` for datasets that date a month by its last day. */
+  | { provider: "dbnomics"; path: string; monthStart?: true }
+  /** The office behind a FRED series. Used only as a same-series fallback. */
+  | { provider: "origin"; id: OriginId }
   | { provider: "gpr"; column: string }
   | { provider: "gpr_daily"; column: string }
   | {

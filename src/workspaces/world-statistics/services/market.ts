@@ -1,7 +1,9 @@
 import "server-only";
+import { capCurrency } from "@/lib/currency";
 import type { Company, MarketItem, MarketResponse, Observation, PeriodId, QuoteSnapshot, RegionId } from "@/lib/types";
 import { periodStart } from "@/lib/periods";
 import { aiCompaniesFor } from "../config/universes";
+import { soundObservations } from "@/lib/data/check";
 import { cached, HOUR } from "@/lib/server/cache";
 import {
   barInterval,
@@ -16,13 +18,20 @@ import {
 
 const PRICE_TTL = 15 * 60 * 1000;
 
+/** How far back each bar size is used: daily bars up to a year, weekly ones up to five. */
+const REACH: Record<string, PeriodId> = { "1d": "5y", "1wk": "10y", "1mo": "20y" };
+
+/** A window without trades is an answer. A price a hundred times off the ones before it is not. */
+const soundHistory = (loaded: YahooHistory, before?: YahooHistory): YahooHistory =>
+  loaded.points.length === 0 ? loaded : { ...loaded, points: soundObservations(loaded.points, before?.points) };
+
 async function history(symbol: string, period: PeriodId) {
   const interval = barInterval(period);
   // One daily (or weekly, monthly) download covers every period that uses that bar size.
   if (isSharedInterval(interval)) {
-    return cached(`yahoo:hist:v3:${symbol}:${interval}`, PRICE_TTL, () => fetchYahooHistory(symbol, "20y", interval));
+    return cached(`yahoo:hist:v4:${symbol}:${interval}`, PRICE_TTL, () => fetchYahooHistory(symbol, REACH[interval] ?? "20y", interval), { failMs: 60_000, check: soundHistory });
   }
-  return cached(`yahoo:hist:v3:${symbol}:${period}`, PRICE_TTL, () => fetchYahooHistory(symbol, period));
+  return cached(`yahoo:hist:v4:${symbol}:${period}`, PRICE_TTL, () => fetchYahooHistory(symbol, period), { failMs: 60_000, check: soundHistory });
 }
 
 function pctChange(points: Observation[]): number | null {
@@ -76,6 +85,10 @@ export async function priceSymbols(symbols: string[], period: PeriodId): Promise
     }
   });
 
+  // Nobody answered, so market values and exchange rates would only add to the wait.
+  const failed = histories.filter((h) => h === null).length;
+  if (failed === unique.length) return { quotes: [], missing: unique, stale: false, capsAvailable: false, limited, failed };
+
   let quoteMap: Awaited<ReturnType<typeof fetchYahooQuotes>> = {};
   let capsAvailable = unique.length > 0;
   let stale = false;
@@ -115,7 +128,7 @@ export async function priceSymbols(symbols: string[], period: PeriodId): Promise
     }
     const q = quoteMap[symbol];
     const cap = q?.marketCap ?? null;
-    const rate = fx[data.currency];
+    const rate = fx[capCurrency(data.currency)];
     quotes.push({
       symbol,
       exchange: data.exchange,
@@ -130,7 +143,7 @@ export async function priceSymbols(symbols: string[], period: PeriodId): Promise
     });
   });
 
-  return { quotes, missing, stale, capsAvailable, limited, failed: histories.filter((h) => h === null).length };
+  return { quotes, missing, stale, capsAvailable, limited, failed };
 }
 
 function itemsFrom(companies: Company[], priced: Awaited<ReturnType<typeof priceSymbols>>) {
@@ -151,7 +164,7 @@ function itemsFrom(companies: Company[], priced: Awaited<ReturnType<typeof price
       currency: quote.currency,
       price: quote.price,
       marketCap: quote.marketCap,
-      capCurrency: quote.currency || "USD",
+      capCurrency: capCurrency(quote.currency) || "USD",
       marketCapUsd: quote.marketCapUsd,
       changePct: quote.changePct,
       firstDate: quote.firstDate,

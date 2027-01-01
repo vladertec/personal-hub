@@ -30,6 +30,8 @@ export interface SeriesMeta {
 /** Everything the overview and the page headers show, calculated once on the server. */
 export interface PulseResponse {
   builtAt: string;
+  /** How many of the series came from the last good copy, because their source did not answer, and the date of the oldest one. */
+  copies: { count: number; total: number; since: string } | null;
   sectors: SectorView[];
   warnings: WarningState[];
   leading: LeadingSign[];
