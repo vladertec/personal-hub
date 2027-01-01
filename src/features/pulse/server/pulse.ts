@@ -58,5 +58,12 @@ async function build(): Promise<PulseResponse> {
   return pulse;
 }
 
-/** Recalculated every two hours. A reader never waits for it while a copy of the last day exists. */
-export const loadPulse = (): Promise<Cached<PulseResponse>> => cached(`pulse:${BUILD}`, 2 * HOUR, build, { shared: true, swrMs: 26 * HOUR, minAgeMs: HOUR / 6, failMs: 60_000 });
+/** Goes up when the answer gets other fields, sectors, warnings or key numbers, so the pages never meet one they cannot read. A test notices. */
+export const PULSE_FORM = 1;
+
+/**
+ * Recalculated every two hours. A reader never waits for it while a copy of the last day exists. A
+ * new version of the hub calculates its own, and until then shows the last one of the version before.
+ */
+export const loadPulse = (): Promise<Cached<PulseResponse>> =>
+  cached(`pulse:${BUILD}`, 2 * HOUR, build, { shared: true, swrMs: 26 * HOUR, minAgeMs: HOUR / 6, failMs: 60_000, heirOf: `pulse:form${PULSE_FORM}` });

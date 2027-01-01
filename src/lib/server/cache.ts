@@ -136,9 +136,10 @@ async function throughPlatform<T>(key: string, ttlMs: number, fetcher: () => Pro
 }
 
 /**
- * The last good copy of short-lived data, for an instance that starts on the very day a source is
- * down. Written once in a few hours at most. Both calls use this one function, because the
- * platform tells entries apart by the source text of the callback.
+ * The last good copy, for an instance that starts on the very day a source is down, or for a new
+ * version of the hub that has not calculated anything yet. Written once in a few hours at most. All
+ * calls use this one function, because the platform tells entries apart by the source text of the
+ * callback.
  */
 const cell = <T>(key: string, make: () => Promise<Entry<T>>) => unstable_cache(() => make(), ["last", key], { revalidate: 3 * 3600 })();
 
@@ -148,6 +149,18 @@ async function lastElsewhere<T>(key: string): Promise<Entry<T> | null> {
   } catch {
     return null;
   }
+}
+
+/** How long a reader waits for a calculation when the last one of an earlier version is at hand. */
+const PATIENCE_MS = 600;
+
+/** The copy an earlier version left under this name, if the calculation that is running takes long. */
+async function inherited<T>(name: string, running: Promise<unknown>): Promise<Entry<T> | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<boolean>((done) => (timer = setTimeout(() => done(true), PATIENCE_MS)));
+  const late = await Promise.race([running.then(() => false, () => false), slow]);
+  clearTimeout(timer);
+  return late ? lastElsewhere<T>(name) : null;
 }
 
 export interface Cached<T> {
@@ -167,6 +180,12 @@ export interface CacheOptions<T = unknown> {
   shared?: boolean;
   /** For data too short-lived to share: other instances still get the last good copy when the source fails. */
   lasting?: boolean;
+  /**
+   * A name that stays the same from one version of the hub to the next, for answers whose key does
+   * not. The first reader of a new version gets the last answer under this name at once, marked as
+   * old, and the new one is calculated after the response.
+   */
+  heirOf?: string;
   /** Looks at a new download next to the last good copy. Throwing refuses it, and the last good copy stays. */
   check?: (loaded: T, before?: T) => T;
 }
@@ -184,6 +203,8 @@ function download<T>(key: string, ttlMs: number, fetcher: () => Promise<T>, opti
         failures.delete(key);
         await writeEntry(key, entry);
         if (options.lasting) runAfterResponse(cell(key, () => Promise.resolve(entry)));
+        // Waited for, because the calculation itself may already run after the response.
+        if (options.heirOf) await cell(options.heirOf, () => Promise.resolve(entry)).catch(() => undefined);
         return entry;
       } catch (error) {
         failures.set(key, { at: Date.now(), error });
@@ -232,7 +253,13 @@ export async function cached<T>(key: string, ttlMs: number, ask: () => Promise<T
   }
 
   try {
-    const entry = await download(key, ttlMs, fetcher, options);
+    const running = download(key, ttlMs, fetcher, options);
+    const before = !fresh && !existing && options.heirOf ? await inherited<T>(options.heirOf, running) : null;
+    if (before) {
+      runAfterResponse(running);
+      return { ...before, stale: true };
+    }
+    const entry = await running;
     return { ...entry, stale: false };
   } catch (err) {
     const last = existing ?? (options.lasting ? await lastElsewhere<T>(key) : null);

@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { getIndicator } from "@/features/pulse/config/indicators";
 import { HIGHLIGHT_NAMES, PULSE_SERIES, SECTORS, type Sector } from "@/features/pulse/config/sectors";
 import { WARNING_RULES } from "@/features/pulse/config/warnings";
 import { byDirection } from "@/features/pulse/domain/direction";
 import { knownAt, levelOf, monthlyDates, pulseOf } from "@/features/pulse/domain/pulse";
-import { PULSE_IDS } from "@/features/pulse/server/pulse";
+import { buildPulse, PULSE_FORM, PULSE_IDS } from "@/features/pulse/server/pulse";
 import { getSeriesEntry } from "@/lib/data/registry";
 import type { SeriesResult } from "@/lib/types";
 import { getSection } from "@/workspaces/world-statistics/config/sections";
@@ -92,5 +93,21 @@ describe("sector verdicts", () => {
   it("puts every sector into exactly one group", () => {
     const states = [["jobs", "turning-up"], ["prices", "worsening"], ["trade", "stable"], ["crypto", "unknown"]] as const;
     expect(byDirection(states.map(([id, state]) => ({ id, state })))).toEqual({ up: ["jobs"], down: ["prices"], same: ["trade"], unknown: ["crypto"] });
+  });
+});
+
+describe("the answer as a whole", () => {
+  /** Every field there is, and every name a page looks up. */
+  function form(value: unknown, path = "", seen = new Set<string>()): Set<string> {
+    if (Array.isArray(value)) value.forEach((v) => form(v, `${path}[]`, seen));
+    else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) form(v, `${path}.${k}`, seen.add(k === "id" ? `${path}=${v}` : `${path}.${k}`));
+    return seen;
+  }
+
+  it("gets a new number when its form changes, so a new version does not meet an answer it cannot read", () => {
+    const all = Object.fromEntries(PULSE_IDS.map((id, i) => [id, series(months(START, wave(i + 1, 5)))]));
+    const now = createHash("sha1").update([...form(buildPulse(all, TODAY))].sort().join("\n")).digest("hex").slice(0, 10);
+    // Changed? Raise PULSE_FORM and write the new pair here.
+    expect([PULSE_FORM, now]).toEqual([1, "6d82b15a55"]);
   });
 });
