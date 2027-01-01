@@ -151,18 +151,6 @@ async function lastElsewhere<T>(key: string): Promise<Entry<T> | null> {
   }
 }
 
-/** How long a reader waits for a calculation when the last one of an earlier version is at hand. */
-const PATIENCE_MS = 600;
-
-/** The copy an earlier version left under this name, if the calculation that is running takes long. */
-async function inherited<T>(name: string, running: Promise<unknown>): Promise<Entry<T> | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<boolean>((done) => (timer = setTimeout(() => done(true), PATIENCE_MS)));
-  const late = await Promise.race([running.then(() => false, () => false), slow]);
-  clearTimeout(timer);
-  return late ? lastElsewhere<T>(name) : null;
-}
-
 export interface Cached<T> {
   data: T;
   savedAt: number;
@@ -228,6 +216,36 @@ function runAfterResponse(work: Promise<unknown>) {
   }
 }
 
+/** Settles when the answer has been sent, or at once outside a request. */
+function responseSent(): Promise<void> {
+  return new Promise((done) => {
+    try {
+      after(() => done());
+    } catch {
+      done();
+    }
+  });
+}
+
+/**
+ * For a version of the hub that has no answer of its own yet: the last one of the version before, or
+ * null when the own one is there or nothing was left behind. The calculation waits until the answer
+ * has been sent, because on a server that has just started the two would slow each other down.
+ */
+async function inherited<T>(key: string, name: string, start: (wait: () => Promise<void>) => Promise<Entry<T>>): Promise<{ before: Entry<T> | null; running: Promise<Entry<T>> }> {
+  const joined = inflight.has(key);
+  const sent = responseSent();
+  let hand: (entry: Entry<T> | null) => void = () => undefined;
+  const handed = new Promise<Entry<T> | null>((done) => (hand = done));
+  const running = start(async () => {
+    const last = await lastElsewhere<T>(name);
+    hand(last);
+    if (last) await sent;
+  });
+  const own = running.then(() => null);
+  return { before: await Promise.race([joined ? lastElsewhere<T>(name) : handed, own]), running };
+}
+
 /**
  * Returns fresh data when the TTL allows, otherwise refetches.
  * If the refetch fails, the last successful value is returned with `stale: true`.
@@ -253,13 +271,15 @@ export async function cached<T>(key: string, ttlMs: number, ask: () => Promise<T
   }
 
   try {
-    const running = download(key, ttlMs, fetcher, options);
-    const before = !fresh && !existing && options.heirOf ? await inherited<T>(options.heirOf, running) : null;
-    if (before) {
-      runAfterResponse(running);
-      return { ...before, stale: true };
+    if (!fresh && !existing && options.heirOf) {
+      const { before, running } = await inherited<T>(key, options.heirOf, (wait) => download(key, ttlMs, () => wait().then(fetcher), options));
+      if (before) {
+        runAfterResponse(running);
+        return { ...before, stale: true };
+      }
+      return { ...(await running), stale: false };
     }
-    const entry = await running;
+    const entry = await download(key, ttlMs, fetcher, options);
     return { ...entry, stale: false };
   } catch (err) {
     const last = existing ?? (options.lasting ? await lastElsewhere<T>(key) : null);

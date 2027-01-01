@@ -13,29 +13,46 @@ vi.mock("next/cache", () => ({
 vi.mock("node:fs/promises", () => ({ mkdir: vi.fn(), readdir: async () => [], readFile: () => Promise.reject(new Error("none")), stat: vi.fn(), unlink: vi.fn(), writeFile: vi.fn() }));
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** What runs after the response. A request ends when `respond` is called. */
+let later: (() => unknown)[] = [];
+vi.mock("next/server", () => ({ after: (work: () => unknown) => void later.push(work) }));
+const respond = () => Promise.all(later.splice(0).map((work) => work()));
+
 /** An instance of the server that has just started. */
 async function instance() {
   vi.resetModules();
   const { cached } = await import("@/lib/server/cache");
-  return (version: string, answer: string, ms = 0) => cached(`answer:${version}`, 60_000, async () => (await wait(ms), answer), { shared: true, swrMs: 600_000, heirOf: "answer" });
+  return (version: string, ask: () => Promise<string>) => cached(`answer:${version}`, 60_000, ask, { shared: true, swrMs: 600_000, heirOf: "answer" });
 }
+const says = (answer: string) => vi.fn(async () => (await wait(20), answer));
 
 describe("the first answer of a new version", () => {
-  beforeEach(() => platform.clear());
-
-  it("is the last one of the version before, and the own one follows", async () => {
-    await (await instance())("one", "old");
-    const load = await instance();
-    const started = Date.now();
-    expect(await load("two", "new", 1_200)).toMatchObject({ data: "old", stale: true });
-    expect(Date.now() - started).toBeLessThan(1_000);
-    await wait(900);
-    expect(await load("two", "never asked")).toMatchObject({ data: "new", stale: false });
-    expect(await (await instance())("two", "never asked")).toMatchObject({ data: "new", stale: false });
+  beforeEach(() => {
+    platform.clear();
+    later = [];
   });
 
-  it("is its own when that is quick, or when there was none before", async () => {
-    expect(await (await instance())("one", "first", 900)).toMatchObject({ data: "first", stale: false });
-    expect(await (await instance())("two", "quick", 50)).toMatchObject({ data: "quick", stale: false });
+  it("is the last one of the version before, and the own one is calculated after the response", async () => {
+    await (await instance())("one", says("old"));
+    await respond();
+    const load = await instance();
+    const own = says("new");
+    expect(await Promise.all([load("two", own), load("two", own)])).toMatchObject([{ data: "old", stale: true }, { data: "old", stale: true }]);
+    await wait(40);
+    expect(own).not.toHaveBeenCalled();
+    await respond();
+    expect(own).toHaveBeenCalledOnce();
+    const again = says("never asked");
+    expect(await load("two", again)).toMatchObject({ data: "new", stale: false });
+    expect(await (await instance())("two", again)).toMatchObject({ data: "new", stale: false });
+    expect(again).not.toHaveBeenCalled();
+  });
+
+  it("is its own when nothing was left behind", async () => {
+    expect(await (await instance())("one", says("first"))).toMatchObject({ data: "first", stale: false });
+  });
+
+  it("says that it failed when there is neither", async () => {
+    await expect((await instance())("one", () => Promise.reject(new Error("down")))).rejects.toThrow("down");
   });
 });
