@@ -141,10 +141,15 @@ const census = async (program: string, category: string, measure: string) =>
 
 // --- One file for one series ---------------------------------------------------------------------
 
-/** Daily spot prices of the Energy Information Administration. */
-const spot = async (file: string) =>
-  sheetRows<unknown[]>(await fetchBytes(`https://www.eia.gov/dnav/pet/hist_xls/${file}.xls`, {}, 15_000), "Data 1", { header: 1 })
-    .flatMap(([day, value]): Observation[] => (typeof day === "number" && typeof value === "number" ? [[serialToIso(day), value]] : []));
+/** Daily spot prices of the Energy Information Administration. It turns hosting platforms away, and then a public repository has a daily copy of the same file. */
+async function spot(file: string, copy: string): Promise<Observation[]> {
+  try {
+    const rows = sheetRows<unknown[]>(await fetchBytes(`https://www.eia.gov/dnav/pet/hist_xls/${file}.xls`, {}, 15_000), "Data 1", { header: 1 });
+    return rows.flatMap(([day, value]): Observation[] => (typeof day === "number" && typeof value === "number" ? [[serialToIso(day), value]] : []));
+  } catch {
+    return parseCsv(await fetchText(`https://raw.githubusercontent.com/datasets/oil-prices/main/data/${copy}-daily.csv`)).flatMap((r) => at(r.Date, r.Price));
+  }
+}
 
 /** Monthly commodity prices of the International Monetary Fund. */
 const commodity = async (code: string) =>
@@ -211,8 +216,8 @@ export const ORIGIN_FILES: Record<string, () => Promise<Observation[]>> = {
   PERMIT: () => census("RESCONST", "APERMITS", "TOTAL"),
   PNGASEUUSDM: () => commodity("PNGASEU"),
   ICSA: joblessClaims,
-  DCOILBRENTEU: () => spot("RBRTEd"),
-  DCOILWTICO: () => spot("RWTCd"),
+  DCOILBRENTEU: () => spot("RBRTEd", "brent"),
+  DCOILWTICO: () => spot("RWTCd", "wti"),
   USEPUINDXM: () => policyIndex("US_Policy_Uncertainty_Data.xlsx", "Three_Component_Index", 1),
   GEPUCURRENT: () => policyIndex("Global_Policy_Uncertainty_Data.xlsx", "GEPU_current"),
   EUEPUINDXM: () => policyIndex("Europe_Policy_Uncertainty_Data.xlsx", "European_News_Index"),

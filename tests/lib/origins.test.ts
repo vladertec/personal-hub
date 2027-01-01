@@ -84,6 +84,11 @@ describe("the files of the other offices", () => {
     expect(await ORIGIN_FILES.ICSA()).toEqual([["2026-11-28", 181_000]]);
   });
 
+  it("takes the oil price from the daily copy when the office refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("eia.gov") ? new Response("", { status: 403 }) : new Response("Date,Price\n2026-12-24,90.11\n2026-12-29,88.09\n"))));
+    expect(await ORIGIN_FILES.DCOILBRENTEU()).toEqual([["2026-12-24", 90.11], ["2026-12-29", 88.09]]);
+  });
+
   it("reads the months of an IMF price", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("TIME_PERIOD,OBS_VALUE\n2026-M11,28.425\n2026-M10,28.626\n")));
     expect(await ORIGIN_FILES.PNGASEUUSDM()).toEqual([["2026-10-01", 28.626], ["2026-11-01", 28.425]]);
