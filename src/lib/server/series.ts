@@ -195,6 +195,9 @@ function loadRaw(spec: ProviderSpec, freq: Frequency): Promise<Cached<Observatio
   }
 }
 
+/** Why a series last had to do without its sources, for the log of the nightly job. */
+export const troubles = new Map<string, string>();
+
 /**
  * Order of preference: the publisher, an official mirror of the same series, the
  * last copy that loaded, the copy shipped with the build. A different indicator
@@ -222,6 +225,7 @@ export async function resolveSeries(spec: SeriesSpec): Promise<SeriesResult> {
     }
   }
 
+  if (errors.length > 0) troubles.set(`${spec.label}, ${spec.geography}`, errors.join("; "));
   const empty = presentSeries(spec, [], { fetchedAt: new Date().toISOString(), stale: false, error: errors.join("; ") });
   // With every source answering, an old series is simply one that ended. No copy can be newer.
   if (backup && errors.length === 0 && !backup.stale) return backup;
