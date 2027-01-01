@@ -1,6 +1,6 @@
 "use client";
 
-import { fmtDate } from "@/lib/format";
+import { fmtDate, staleText } from "@/lib/format";
 import { useT } from "@/lib/settings";
 import type { SeriesFreshness, SeriesResult } from "@/lib/types";
 
@@ -26,12 +26,13 @@ export function SourceLine({ series, notes: withNotes = true, className = "" }: 
   const loaded = series.filter((s) => s.observations.length > 0);
   if (loaded.length === 0) return null;
   // Publishers with the same last date and state share one line.
-  const groups = new Map<string, { date: string; state?: SeriesFreshness; stale: boolean; sources: Map<string, string>; mirrors: Set<string> }>();
+  const groups = new Map<string, { date: string; state?: SeriesFreshness; stale?: string; sources: Map<string, string>; mirrors: Set<string> }>();
   for (const name of new Set(loaded.map((s) => s.source.name))) {
     const own = loaded.filter((s) => s.source.name === name);
     const newest = own.reduce((a, b) => (a.observations.at(-1)![0] >= b.observations.at(-1)![0] ? a : b));
     const state = own.map((s) => s.freshness).reduce((a, b) => (ORDER.indexOf(b ?? "current") > ORDER.indexOf(a ?? "current") ? b : a));
-    const stale = own.some((s) => s.stale);
+    // The oldest copy speaks for the group.
+    const stale = own.filter((s) => s.stale).map((s) => s.fetchedAt).sort()[0];
     const date = fmtDate(newest.observations.at(-1)![0], newest.frequency, lang);
     const key = `${date}|${state}|${stale}`;
     const group = groups.get(key) ?? { date, state, stale, sources: new Map(), mirrors: new Set() };
@@ -50,7 +51,7 @@ export function SourceLine({ series, notes: withNotes = true, className = "" }: 
             {[...g.mirrors].map((name) => <span key={name}>{t("viaMirror", { name })}</span>)}
             <span>{g.date}</span>
             {g.state !== "current" && <FreshnessBadge state={g.state} />}
-            {g.stale && <span className="text-warn">{t("stale")}</span>}
+            {g.stale && <span className="text-warn">{staleText(t, lang, g.stale)}</span>}
           </li>
         ))}
       </ul>

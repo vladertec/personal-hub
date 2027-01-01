@@ -1,8 +1,8 @@
 "use client";
 
 import { ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { NavLink } from "@/components/NavLink";
 import { toneStyle } from "@/components/tones";
 import { Card, Emoji } from "@/components/ui";
 import { useT } from "@/lib/settings";
@@ -70,9 +70,9 @@ function Warnings({ on }: { on: WarningState[] }) {
         const sector = getSector(w.sector)!;
         return (
           <li key={w.rule}>
-            <Link href={sector.href} className="flex min-h-7 items-center hover:underline pointer-coarse:min-h-10">
+            <NavLink href={sector.href} className="flex min-h-7 items-center hover:underline pointer-coarse:min-h-10">
               <Emoji>{sector.emoji}</Emoji><span>{tl(WARNING_RULES.find((r) => r.id === w.rule)?.title)}</span>
-            </Link>
+            </NavLink>
           </li>
         );
       })}
@@ -99,8 +99,8 @@ function AreaChip({ id }: { id: SectorId }) {
   const { tl } = useT();
   const sector = getSector(id)!;
   return (
-    <Link href={sector.href} style={toneStyle(sector.tone)} className="tile inline-flex min-h-8 items-center rounded-full px-3 text-[13px] font-medium hover:underline pointer-coarse:min-h-10">
+    <NavLink href={sector.href} style={toneStyle(sector.tone)} className="tile inline-flex min-h-8 items-center rounded-full px-3 text-[13px] font-medium hover:underline pointer-coarse:min-h-10">
       <Emoji>{sector.emoji}</Emoji><span className="text-text">{tl(sector.title)}</span>
-    </Link>
+    </NavLink>
   );
 }

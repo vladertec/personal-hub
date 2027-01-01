@@ -1,5 +1,7 @@
 "use client";
 
+import type { CSSProperties } from "react";
+import { inkOf, inkVar } from "@/components/charts/inks";
 import { Change, Skeleton } from "@/components/ui";
 import { fmtPct, fmtReading } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -25,6 +27,7 @@ export function MetalTiles({ active, onSelect }: { active: string; onSelect: (ke
           type="button"
           onClick={() => onSelect(key)}
           aria-pressed={key === active}
+          style={{ "--tone": inkVar(inkOf(getIndicator(key)!.regions.world![0].label)!) } as CSSProperties}
           className={`flex h-full w-full flex-col justify-between gap-1 rounded-xl border px-2.5 py-2 text-left transition-colors duration-150 ${
             key === active ? "border-[var(--tone)] bg-[color-mix(in_srgb,var(--tone)_9%,var(--panel))]" : "border-border bg-panel hover:border-[color-mix(in_srgb,var(--tone)_50%,var(--border))]"
           }`}

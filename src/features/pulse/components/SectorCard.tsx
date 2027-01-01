@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavLink } from "@/components/NavLink";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { Gauge } from "@/components/Gauge";
 import { EmojiTile } from "@/components/PageHeader";
@@ -26,7 +26,7 @@ export function SectorCard({ view, series }: { view: SectorView; series: Record<
   const { t, tl, ts, lang } = tr;
   const sector = getSector(view.id)!;
   return (
-    <Link href={sector.href} style={toneStyle(sector.tone)} className="tone-card flex h-full flex-col gap-3 rounded-2xl border border-border bg-panel p-4">
+    <NavLink href={sector.href} style={toneStyle(sector.tone)} className="tone-card flex h-full flex-col gap-3 rounded-2xl border border-border bg-panel p-4">
       <span className="flex items-start gap-3">
         <EmojiTile emoji={sector.emoji} />
         <span className="min-w-0 flex-1">
@@ -62,7 +62,7 @@ export function SectorCard({ view, series }: { view: SectorView; series: Record<
           );
         })}
       </span>
-    </Link>
+    </NavLink>
   );
 }
 

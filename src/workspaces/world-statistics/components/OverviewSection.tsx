@@ -5,7 +5,7 @@ import { Glance } from "@/features/pulse/components/Glance";
 import { SectorCard, SectorCardsSkeleton } from "@/features/pulse/components/SectorCard";
 import { usePulse } from "@/features/pulse/components/usePulse";
 import { SECTORS } from "@/features/pulse/config/sectors";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { useT } from "@/lib/settings";
 
 /** Crypto has its own tab, so it gets a line in the short card and no card of its own. */
@@ -38,7 +38,10 @@ export function OverviewSection() {
           return view && <li key={s.id} className="md:max-xl:last:odd:col-span-2"><SectorCard view={view} series={data.series} /></li>;
         })}
       </ul>
-      <p className="text-xs text-muted">{t("fetched")}: {fmtDateTime(data.builtAt, lang)}</p>
+      <p className="text-xs text-muted">
+        {t("fetched")}: {fmtDateTime(data.builtAt, lang)}
+        {data.copies && <span className="ml-2">{t("olderCopies", { n: data.copies.count, total: data.copies.total, date: fmtDate(data.copies.since.slice(0, 10), "D", lang) })}</span>}
+      </p>
     </div>
   );
 }

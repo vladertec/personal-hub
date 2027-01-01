@@ -40,7 +40,7 @@ export function ChangeRanking({ indicator, title, windows, aside }: Props) {
     <Card>
       <CardHeader title={title} right={<Segmented size="sm" label={t("period")} value={window} onChange={setWindow} options={windows.map((id) => ({ id, label: tp(id) }))} />} />
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 p-3 sm:p-4">
-        <div className="max-w-3xl flex-[1_1_20rem]">
+        <div className="flex-[1_1_20rem] 2xl:max-w-[62rem] 3xl:max-w-none">
           {error ? <Notice tone="error">{t("error")} <button type="button" className="underline" onClick={retry}>{t("retry")}</button></Notice> : !data ? <Skeleton className="h-64 w-full" /> : <SignedBars label={`${title}, ${tp(window)}`} items={rows} />}
         </div>
         {aside(series)}

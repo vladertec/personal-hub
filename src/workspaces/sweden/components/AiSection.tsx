@@ -1,7 +1,6 @@
 "use client";
 
 import { LineChart } from "@/components/charts/LineChart";
-import { useChartCode } from "@/components/charts/load";
 import { DataGate } from "@/components/DataGate";
 import { SourceLine } from "@/components/SourceLine";
 import { Card, CardHeader, Skeleton } from "@/components/ui";
@@ -17,7 +16,6 @@ import { useSwedenView } from "./useSwedenView";
 const IDS = ["sweden.ai_ads.stockholm", "sweden.ai_ads.sweden"] as const;
 
 export function AiSection() {
-  useChartCode();
   const { area } = useSwedenView();
   const share = useApi<SeriesBatchResponse>(`/api/series?ids=${IDS.join(",")}`);
   const ads = useApi<AdsResponse>(`/api/sweden/ads?area=${area}`);
@@ -52,7 +50,7 @@ function Share({ data }: { data: SeriesBatchResponse }) {
             {before && <span className="text-[13px] text-muted">{t("se.yearAgo", { n: `${fmtWhole(before[1], lang)}%` })}</span>}
           </p>
         )}
-        <LineChart hero label={t("se.aiShare")} series={IDS.map((id) => ({ name: t(id.endsWith("sweden") ? "se.area.sweden" : "se.area.stockholm"), unit: ts(chosen.unit), frequency: "M" as const, points: data.series[id].observations }))} />
+        <LineChart hero label={t("se.aiShare")} series={IDS.map((id) => ({ name: t(id.endsWith("sweden") ? "se.area.sweden" : "se.area.stockholm"), ink: id.endsWith("sweden") ? "yellow" as const : "blue" as const, unit: ts(chosen.unit), frequency: "M" as const, points: data.series[id].observations }))} />
         <SourceLine series={[chosen]} className="mt-auto" />
       </div>
     </Card>

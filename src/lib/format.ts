@@ -123,6 +123,9 @@ export function fmtDateTime(iso: string, lang: Lang = "en"): string {
   return new Intl.DateTimeFormat(LOCALES[lang], { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
 
+/** "The source is down, this is from then", with the time of the last good download when it is known. */
+export const staleText = (t: (key: "stale" | "staleSince", vars?: Record<string, string>) => string, lang: Lang, at?: string | null) => (at ? t("staleSince", { time: fmtDateTime(at, lang) }) : t("stale"));
+
 /** Colour limit for return heatmaps: longer periods naturally have larger moves. */
 const CHANGE_LIMIT: Record<PeriodId, number> = {
   "5m": 0.6, "30m": 1, "1h": 1.5, "3h": 2, "1d": 3, "3d": 5, "1w": 6,
@@ -143,7 +146,7 @@ export function inkOn(background: string): string {
   const g = parseInt(n.slice(2, 4), 16);
   const b = parseInt(n.slice(4, 6), 16);
   const y = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return y > 0.62 ? "#172018" : "#f7faf8";
+  return y > 0.5 ? "#172018" : "#f7faf8";
 }
 
 export function changeColor(pct: number | null, period: PeriodId, theme: "dark" | "light"): string {

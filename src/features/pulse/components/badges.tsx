@@ -5,11 +5,11 @@ import { useT } from "@/lib/settings";
 import type { PulseState } from "../domain/pulse";
 
 const STATE: Record<PulseState, { Icon: LucideIcon; className: string }> = {
-  improving: { Icon: TrendingUp, className: "text-up bg-up/12" },
-  worsening: { Icon: TrendingDown, className: "text-down bg-down/12" },
+  improving: { Icon: TrendingUp, className: "text-up bg-up/10" },
+  worsening: { Icon: TrendingDown, className: "text-down bg-down/10" },
   stable: { Icon: MoveRight, className: "text-muted bg-panel-2" },
-  "turning-up": { Icon: CornerRightUp, className: "text-warn bg-warn/12" },
-  "turning-down": { Icon: CornerRightDown, className: "text-warn bg-warn/12" },
+  "turning-up": { Icon: CornerRightUp, className: "text-warn bg-warn/10" },
+  "turning-down": { Icon: CornerRightDown, className: "text-warn bg-warn/10" },
   unknown: { Icon: Minus, className: "text-faint bg-panel-2" },
 };
 
@@ -29,7 +29,7 @@ export function WarningChip({ count }: { count: number }) {
   const { t } = useT();
   if (count === 0) return null;
   return (
-    <span title={t("pulse.warnings", { n: count })} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warn/12 px-2 py-0.5 text-xs font-medium tabular-nums text-warn">
+    <span title={t("pulse.warnings", { n: count })} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warn/10 px-2 py-0.5 text-xs font-medium tabular-nums text-warn">
       <TriangleAlert size={12} strokeWidth={2.2} aria-hidden />
       <span className="sr-only">{t("pulse.warnings", { n: count })}</span>
       <span aria-hidden>{count}</span>

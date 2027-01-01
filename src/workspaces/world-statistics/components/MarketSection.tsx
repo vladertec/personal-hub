@@ -9,7 +9,7 @@ import { Treemap, type TreemapGroup } from "@/components/charts/Treemap";
 import { InfoTip } from "@/components/InfoTip";
 import { Card, Change, Notice, Segmented, Skeleton, Spinner } from "@/components/ui";
 import { groupReturn } from "@/lib/basket";
-import { fmtDateTime, fmtPct } from "@/lib/format";
+import { fmtDateTime, fmtPct, staleText } from "@/lib/format";
 import { useApi, useViewState } from "@/lib/hooks";
 import { useT } from "@/lib/settings";
 import type { MarketItem, MarketResponse, PeriodId } from "@/lib/types";
@@ -128,7 +128,7 @@ export function MarketSection({ section }: { section: SectionDef }) {
               <input type="search" value={query} onFocus={() => setWhole(true)} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && select(found[0].symbol)} placeholder={t("searchCompanies")} className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-faint pointer-coarse:text-base" />
             </label>
             {q && (
-              <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-panel shadow-lg">
+              <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-panel">
                 {found.length === 0 && <li className="px-3 py-2 text-[13px] text-muted">{t(loading ? "loading" : "gi.compare.nothing")}</li>}
                 {found.map((i) => (
                   <li key={i.symbol}>
@@ -148,7 +148,7 @@ export function MarketSection({ section }: { section: SectionDef }) {
         {!isAi && wide.partial && <Notice tone="warn">{t("listingsPartial")}</Notice>}
         {!isAi && wide.limited && <Notice tone="warn">{t("priceLimited")}</Notice>}
         {!isAi && wide.ready && !wide.ranked && <Notice tone="warn">{t("rankUnavailable")}</Notice>}
-        {stale && <Notice tone="warn">{t("stale")}</Notice>}
+        {stale && <Notice tone="warn">{staleText(t, lang, isAi ? ai.data?.fetchedAt : wide.fetchedAt)}</Notice>}
         {error && !ready && <Notice tone="error">{t("error")} <button type="button" className="underline" onClick={retry}>{t("retry")}</button></Notice>}
         {nothing && <Notice>{t(isAi && missing.length > 0 ? "noTrades" : isAi ? "noAiCompanies" : "emptyMarket")}</Notice>}
 

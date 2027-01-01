@@ -1,8 +1,10 @@
 "use client";
 
+import { capCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchDashboard } from "@/lib/data/load";
 import { noteFresh, registerRefresh, useRefreshScope } from "@/lib/refresh";
+import { onWake } from "@/lib/wake";
 import type { ChunkResponse, ListingCompany, ListingsResponse, MarketItem, Observation, PeriodId, QuoteSnapshot, RegionId } from "@/lib/types";
 
 /** Companies in the first answer. The rest, ten thousand of them, load for a search or a longer map. */
@@ -12,6 +14,7 @@ const WORKERS = 2;
 const LIST_TTL = 60 * 60 * 1000;
 const SECOND_TRY = 30_000;
 const CHUNK_TTL = 15 * 60 * 1000;
+const FAILED_PAUSE = 60_000;
 
 interface SlimQuote {
   exchange: string;
@@ -51,18 +54,13 @@ async function loadJson<T>(url: string, fresh: boolean, ttl: number): Promise<T>
   return data;
 }
 
-/** One retry after a short pause; `null` means the chunk could not be priced. */
+/** `null` means the chunk could not be priced. */
 async function loadChunk(symbols: string[], period: PeriodId, fresh: boolean): Promise<ChunkResponse | null> {
   const url = `/api/market/chunk?period=${period}&symbols=${encodeURIComponent(symbols.join(","))}`;
   try {
     return await loadJson<ChunkResponse>(url, fresh, CHUNK_TTL);
   } catch {
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    try {
-      return await loadJson<ChunkResponse>(url, fresh, CHUNK_TTL);
-    } catch {
-      return null;
-    }
+    return null;
   }
 }
 
@@ -75,7 +73,7 @@ export function toMarketItem(company: ListingCompany, quote?: SlimQuote): Market
     currency: quote?.currency || (company.feedCapUsd != null ? "USD" : ""),
     price: quote?.price ?? null,
     marketCap: fromQuote ? quote.marketCap : company.feedCapUsd,
-    capCurrency: fromQuote ? quote.currency || "USD" : "USD",
+    capCurrency: fromQuote ? capCurrency(quote.currency) || "USD" : "USD",
     marketCapUsd: quote?.marketCapUsd ?? company.feedCapUsd,
     changePct: quote?.changePct ?? null,
     firstDate: quote?.firstDate ?? null,
@@ -294,7 +292,8 @@ export function useWideMarket(region: RegionId | null, period: PeriodId, whole: 
   useEffect(() => {
     restart(false, true);
     return () => {
-      // Leaving the page must not apply this job's answers.
+      // Leaving the page must not apply this job's answers, and nobody may go on waiting for them.
+      job.current.done.splice(0).forEach((resolve) => resolve());
       job.current = newJob(job.current.gen + 1, false);
     };
   }, [region, period, restart]);
@@ -309,13 +308,16 @@ export function useWideMarket(region: RegionId | null, period: PeriodId, whole: 
   // Refresh: reload the list and re-price exactly what is on screen. Nothing else.
   const refresh = useCallback(async () => {
     if (!url) return false;
-    const onScreen = [...job.current.requested];
+    const before = job.current;
     let fresh: ListingsResponse;
     try {
       fresh = await loadJson<ListingsResponse>(url, true, LIST_TTL);
     } catch {
       return false;
     }
+    // Another region or period was chosen meanwhile, and its own prices are already on the way.
+    if (before !== job.current) return false;
+    const onScreen = [...before.requested];
     restart(true, false);
     const current = job.current;
     setList(fresh);
@@ -329,6 +331,25 @@ export function useWideMarket(region: RegionId | null, period: PeriodId, whole: 
     if (!region || !workspace) return;
     return registerRefresh(workspace, refresh);
   }, [region, workspace, refresh]);
+
+  // A map left open prices itself anew every quarter of an hour, and a list that failed is asked for again.
+  useEffect(() => {
+    if (!region) return;
+    let since = Date.now();
+    return onWake((online) => {
+      if (busy || loadingList) return;
+      const waited = Date.now() - since;
+      if (error ? online || waited > FAILED_PAUSE : waited > CHUNK_TTL) {
+        since = Date.now();
+        if (error) setListTick((n) => n + 1);
+        else {
+          const onScreen = [...job.current.requested];
+          restart(false, false);
+          request(onScreen);
+        }
+      }
+    });
+  }, [region, busy, loadingList, error, restart, request]);
 
   // A list from the previous region must not leak its tickers into this one.
   const current = list && list.region === region ? list : null;

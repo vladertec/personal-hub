@@ -28,4 +28,17 @@ export function QueryWatcher() {
   return null;
 }
 
+/** Changes the filters in the address at once, without asking the server for a page that is already here. */
+export function changeQuery(patch: Record<string, string | null | undefined>) {
+  const { pathname, search } = window.location;
+  const next = new URLSearchParams(search);
+  for (const [key, value] of Object.entries(patch)) {
+    if (value) next.set(key, value);
+    else next.delete(key);
+  }
+  const text = next.toString();
+  window.history.replaceState(null, "", text ? `${pathname}?${text}` : pathname);
+  listeners.forEach((listener) => listener());
+}
+
 export const usePath = (): string => visiblePath(usePathname());

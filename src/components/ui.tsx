@@ -1,10 +1,34 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { Component, useEffect, useRef, type ReactNode } from "react";
+import { useT } from "@/lib/settings";
 import { InfoTip } from "./InfoTip";
 
 export function Card({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
-  return <section id={id} className={`rounded-2xl border border-border bg-panel ${className}`}>{children}</section>;
+  return <section id={id} className={`rounded-2xl border border-border bg-panel ${className}`}><Boundary>{children}</Boundary></section>;
+}
+
+/** A card that fails to draw says so itself, and the rest of the page goes on. */
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("Card:", error);
+  }
+  render() {
+    return this.state.failed ? <Failed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
+  }
+}
+
+function Failed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useT();
+  return (
+    <div className="p-3 sm:p-4">
+      <Notice tone="error">{t("chartFailed")} <button type="button" className="underline" onClick={onRetry}>{t("retry")}</button></Notice>
+    </div>
+  );
 }
 
 /** Name of a card, its explanation behind an "i", and its controls. */

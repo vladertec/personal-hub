@@ -1,15 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { deleteStored, readStored, writeStored } from "./clientStore";
-import { fetchDashboard } from "./data/load";
+import { ageOf, fetchDashboard } from "./data/load";
+import { noteGoodUntil } from "./early";
 import { refreshMs } from "./freshness";
 import { DEFAULT_PERIOD, PERIODS } from "./periods";
-import { usePath, useQuery } from "./query";
+import { changeQuery, useQuery } from "./query";
 import { noteFresh, registerRefresh, useRefreshScope } from "./refresh";
 import { DEFAULT_REGION, isRegion } from "./regions";
 import type { PeriodId, RegionId, SeriesResult, ViewId } from "./types";
+import { onWake } from "./wake";
 
 export interface ViewState {
   region: RegionId;
@@ -22,12 +23,10 @@ export interface ViewState {
 
 /**
  * Region / period / chart type live in the URL (?region=eu&period=1y&view=line),
- * so every view is shareable. Updates use router.replace — no full page reload.
+ * so every view can be shared.
  */
 export function useViewState(defaultView: ViewId = "line") {
   const search = useQuery();
-  const router = useRouter();
-  const pathname = usePath();
 
   const r = search.get("region");
   const p = search.get("period");
@@ -42,19 +41,7 @@ export function useViewState(defaultView: ViewId = "line") {
     view: v === "heatmap" || v === "line" || v === "bars" ? v : defaultView,
   };
 
-  const update = useCallback(
-    (patch: Record<string, string | undefined>) => {
-      const next = new URLSearchParams(search.toString());
-      for (const [k, val] of Object.entries(patch)) {
-        if (val === undefined || val === "") next.delete(k);
-        else next.set(k, val);
-      }
-      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-    },
-    [search, router, pathname],
-  );
-
-  return { ...state, update, search };
+  return { ...state, update: changeQuery, search };
 }
 
 interface Cached<T> {
@@ -68,6 +55,9 @@ const pending = new Map<string, Promise<unknown>>();
 const generation = new Map<string, number>();
 
 const MINUTE = 60_000;
+/** An open page asks for new figures no more often than this, however short-lived they are. */
+const LIVE = 5 * MINUTE;
+const FIRST_RETRY = 15_000;
 
 /** All series in a response, whichever endpoint it came from. */
 function seriesOf(data: unknown): SeriesResult[] {
@@ -81,7 +71,7 @@ function seriesOf(data: unknown): SeriesResult[] {
 function ttlFor(url: string, data: unknown): number {
   if (url.startsWith("/api/crypto/overview") || url.startsWith("/api/crypto/market")) return MINUTE;
   if (url.startsWith("/api/crypto")) return 5 * MINUTE;
-  if (url.startsWith("/api/sweden")) return 30 * MINUTE;
+  if (url.startsWith("/api/sweden") || url.startsWith("/api/benchmarks/board")) return 30 * MINUTE;
   if (url.startsWith("/api/market")) return 15 * MINUTE;
   if (url.startsWith("/api/pulse")) return 30 * MINUTE;
   const series = seriesOf(data);
@@ -92,17 +82,25 @@ function ttlFor(url: string, data: unknown): number {
   return Math.min(...series.map((s) => refreshMs(s.frequency))) / 2;
 }
 
-function remember<T>(url: string, data: T) {
-  const entry = { savedAt: Date.now(), data };
+/** Keeps an answer, unless the one already here is newer: on the way from the server a copy may have waited for hours. */
+function remember<T>(url: string, data: T): Cached<T> {
+  const savedAt = Date.now() - ageOf(data);
+  const known = memory.get(url) as Cached<T> | undefined;
+  if (known && known.savedAt > savedAt && succeeded(known.data)) return known;
+  const entry = { savedAt, data };
   memory.set(url, entry);
-  void writeStored(url, entry);
+  void writeStored(url, entry).then((kept) => kept && noteGoodUntil(url, savedAt + ttlFor(url, data)));
+  return entry;
 }
 
 async function readWarm<T>(url: string): Promise<Cached<T> | null> {
   const hit = memory.get(url) as Cached<T> | undefined;
   if (hit) return hit;
   const stored = (await readStored(url)) as Cached<T> | null;
-  if (stored && !memory.has(url)) memory.set(url, stored);
+  // Another part of the page may have loaded the same figures in the meantime.
+  const since = memory.get(url) as Cached<T> | undefined;
+  if (since) return since;
+  if (stored) memory.set(url, stored);
   return stored;
 }
 
@@ -128,7 +126,7 @@ function succeeded(data: unknown): boolean {
   return !seriesOf(data).some((s) => s.stale);
 }
 
-async function load<T>(url: string, fresh = false): Promise<{ data: T; current: boolean }> {
+async function load<T>(url: string, fresh = false): Promise<Cached<T> & { current: boolean }> {
   const gen = fresh ? (generation.get(url) ?? 0) + 1 : (generation.get(url) ?? 0);
   if (fresh) {
     generation.set(url, gen);
@@ -137,18 +135,19 @@ async function load<T>(url: string, fresh = false): Promise<{ data: T; current: 
     generation.set(url, gen);
   }
 
-  let p = (fresh ? undefined : pending.get(url)) as Promise<T> | undefined;
+  let p = (fresh ? undefined : pending.get(url)) as Promise<Cached<T>> | undefined;
   if (!p) {
     const requestGen = generation.get(url)!;
     p = fetchDashboard(url, { fresh }).then((data) => {
-      if (generation.get(url) === requestGen) remember(url, data);
-      return data as T;
+      // A newer request is under way. Until it answers, and if it fails, this one is the best there is.
+      if (generation.get(url) === requestGen || !memory.has(url)) return remember(url, data as T);
+      return { savedAt: Date.now() - ageOf(data), data: data as T };
     });
     pending.set(url, p);
   }
   try {
-    const data = await p;
-    return { data, current: generation.get(url) === gen };
+    const entry = await p;
+    return { ...entry, current: generation.get(url) === gen };
   } finally {
     if (pending.get(url) === p) pending.delete(url);
   }
@@ -169,29 +168,51 @@ export function useApi<T>(url: string | null) {
   useEffect(() => {
     if (!url) return;
     let cancelled = false;
+    let asking = false;
+    let failures = 0;
+    /** When an open page asks again: after the usual time, or sooner and sooner less often while a source is down. */
+    let due = Infinity;
 
-    const run = async () => {
+    const plan = (data?: T, savedAt = Date.now()) => {
+      const good = data !== undefined && succeeded(data);
+      failures = good ? 0 : failures + 1;
+      due = good ? savedAt + Math.max(ttlFor(url, data), LIVE) : Date.now() + Math.min(FIRST_RETRY * 3 ** (failures - 1), LIVE);
+      if (good && workspace) noteFresh(workspace, savedAt);
+    };
+
+    const ask = async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        const { current, ...own } = await load<T>(url);
+        if (cancelled) return;
+        // The refresh button overtook this request: what it brought counts, or this answer while there is none.
+        const { data, savedAt } = current ? own : ((memory.get(url) as Cached<T> | undefined) ?? own);
+        setState({ url, data });
+        plan(data, savedAt);
+      } catch (e) {
+        const warm = await readWarm<T>(url);
+        if (cancelled) return;
+        setState(warm ? { url, data: markStale(warm.data) } : { url, error: e instanceof Error ? e.message : String(e) });
+        plan();
+      } finally {
+        asking = false;
+      }
+    };
+
+    void (async () => {
       const warm = await readWarm<T>(url);
       if (cancelled) return;
       if (warm) setState({ url, data: warm.data });
-      if (warm && attempt === 0 && Date.now() - warm.savedAt < ttlFor(url, warm.data)) {
-        if (workspace && succeeded(warm.data)) noteFresh(workspace, warm.savedAt);
-        return;
-      }
-      try {
-        const { data, current } = await load<T>(url);
-        if (cancelled || !current) return;
-        setState({ url, data });
-        if (workspace && succeeded(data)) noteFresh(workspace, Date.now());
-      } catch (e) {
-        if (cancelled) return;
-        if (warm) setState({ url, data: markStale(warm.data) });
-        else setState({ url, error: e instanceof Error ? e.message : String(e) });
-      }
-    };
-    void run();
+      if (warm && attempt === 0 && Date.now() - warm.savedAt < ttlFor(url, warm.data)) plan(warm.data, warm.savedAt);
+      else await ask();
+    })();
+    const sleep = onWake((online) => {
+      if (Date.now() >= due || (online && failures > 0)) void ask();
+    });
     return () => {
       cancelled = true;
+      sleep();
     };
   }, [url, attempt, workspace]);
 

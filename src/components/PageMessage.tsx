@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { NavLink } from "@/components/NavLink";
 import { useT } from "@/lib/settings";
 import { PROJECTS } from "@/workspaces/registry";
 
@@ -15,9 +15,9 @@ export function PageMessage({ title, body, action }: { title: string; body: stri
       <div className="flex flex-wrap items-center gap-2">
         {action}
         {PROJECTS.map((p) => (
-          <Link key={p.slug} href={`/${p.slug}/${p.defaultPage}`} className="inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-[13px] text-muted transition-colors hover:text-text pointer-coarse:min-h-11">
+          <NavLink key={p.slug} href={`/${p.slug}/${p.defaultPage}`} className="inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-[13px] text-muted transition-colors hover:text-text pointer-coarse:min-h-11">
             {tl(p.title)}
-          </Link>
+          </NavLink>
         ))}
       </div>
     </main>

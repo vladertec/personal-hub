@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu, RefreshCw } from "lucide-react";
-import Link from "next/link";
+import { NavLink } from "@/components/NavLink";
 import { AppIcon } from "@/components/icons";
 import { fmtClock } from "@/lib/format";
 import { setNavDrawer, useNavDrawer } from "@/lib/navDrawer";
@@ -35,7 +35,7 @@ export function TopBar() {
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2 focus:text-sm">
         {t("skipToContent")}
       </a>
-      <header className="sticky top-0 z-30 flex h-(--bar) items-center gap-2 border-b border-border bg-bg/90 px-2 backdrop-blur sm:gap-3 sm:px-4">
+      <header className="sticky top-0 z-30 flex h-(--bar) items-center gap-2 border-b border-border bg-bg px-2 sm:gap-3 sm:px-4">
         {active && (
           <button
             type="button"
@@ -47,18 +47,18 @@ export function TopBar() {
             <Menu size={22} aria-hidden />
           </button>
         )}
-        <Link href="/" aria-label={t("appName")} className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
+        <NavLink href="/" prefetch={false} aria-label={t("appName")} className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/15 text-accent lg:h-6 lg:w-6 lg:rounded-md">
             <AppIcon name="hub" className="size-[18px] lg:size-3.5" />
           </span>
           <span className="hidden xl:inline">{t("appName")}</span>
-        </Link>
+        </NavLink>
 
         {/* Phones switch projects in the bottom bar, so the name alone is enough here. */}
         <p className="min-w-0 truncate text-base font-medium md:hidden">{active ? tl(active.title) : t("appName")}</p>
         <nav aria-label={t("projects")} className="hidden min-w-0 items-center gap-1 md:flex">
           {PROJECTS.map((p) => (
-            <Link
+            <NavLink
               key={p.slug}
               href={hrefOf(p)}
               aria-current={active?.slug === p.slug ? "true" : undefined}
@@ -70,7 +70,7 @@ export function TopBar() {
               <span className="max-lg:hidden"><AppIcon name={p.icon} size={15} /></span>
               <span className="xl:hidden">{tl(p.shortTitle ?? p.title)}</span>
               <span className="hidden xl:inline">{tl(p.title)}</span>
-            </Link>
+            </NavLink>
           ))}
         </nav>
 
@@ -110,11 +110,11 @@ export function BottomBar() {
   const { t, tl } = useT();
   const { active, hrefOf } = useProjectLinks();
   return (
-    <nav aria-label={t("projects")} className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+    <nav aria-label={t("projects")} className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
       {PROJECTS.map((p) => {
         const on = active?.slug === p.slug;
         return (
-          <Link
+          <NavLink
             key={p.slug}
             href={hrefOf(p)}
             aria-current={on ? "true" : undefined}
@@ -122,7 +122,7 @@ export function BottomBar() {
           >
             <AppIcon name={p.icon} size={18} />
             {tl(p.shortTitle ?? p.title)}
-          </Link>
+          </NavLink>
         );
       })}
     </nav>

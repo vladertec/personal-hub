@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { NavLink } from "@/components/NavLink";
 import { LineChart } from "@/components/charts/LineChart";
-import { useChartCode } from "@/components/charts/load";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { DataGate } from "@/components/DataGate";
 import { SourceLine } from "@/components/SourceLine";
@@ -26,7 +25,6 @@ const FROM = "2015";
 const since = (points: Observation[]) => points.filter(([d]) => d >= FROM);
 
 export function OverviewSection() {
-  useChartCode();
   const { area } = useSwedenView();
   const ads = useApi<SeriesBatchResponse>(`/api/series?ids=sweden.all_ads.${area}`);
   const labour = useApi<SeriesBatchResponse>(`/api/series?ids=${LABOUR.join(",")}`);
@@ -84,7 +82,7 @@ function Tile({ tone, title, value, sub, points, href }: { tone: Tone; title: st
     </>
   );
   const box = `tone-card grid h-full content-between items-end gap-x-4 gap-y-2 rounded-2xl border border-border bg-panel p-3 ${points ? "grid-cols-[minmax(0,1fr)_7rem] md:grid-cols-1 md:grid-rows-[auto_minmax(0,1fr)_auto]" : ""}`;
-  return href ? <Link href={href} style={toneStyle(tone)} className={box}>{body}</Link> : <div style={toneStyle(tone)} className={box}>{body}</div>;
+  return href ? <NavLink href={href} style={toneStyle(tone)} className={box}>{body}</NavLink> : <div style={toneStyle(tone)} className={box}>{body}</div>;
 }
 
 function Tiles({ labour }: { labour?: SeriesBatchResponse }) {
@@ -181,7 +179,7 @@ function Professions() {
                     return (
                       <tr key={role.ssyk} className="border-t border-border/60">
                         <th scope="row" className="py-2 pr-3 text-left font-medium">
-                          <Link href={`/sweden/vacancies?area=${area}&role=${role.ssyk}`} className="hover:underline">{tl(role.title)}</Link>
+                          <NavLink href={`/sweden/vacancies?area=${area}&role=${role.ssyk}`} className="hover:underline">{tl(role.title)}</NavLink>
                           <span className="mt-0.5 block font-normal sm:hidden">{chance}</span>
                         </th>
                         <td className="px-3 py-2 max-sm:hidden">{chance}</td>
@@ -218,8 +216,8 @@ function Labour({ data }: { data: SeriesBatchResponse }) {
             height={260}
             label={t("se.jobless")}
             series={[
-              { name: t("se.area.stockholm"), unit: ts(county.unit), frequency: "Q", points: since(county.observations) },
-              { name: t("se.area.sweden"), unit: ts(country.unit), frequency: "Q", points: since(country.observations) },
+              { name: t("se.area.stockholm"), unit: ts(county.unit), frequency: "Q", points: since(county.observations), ink: "blue" },
+              { name: t("se.area.sweden"), unit: ts(country.unit), frequency: "Q", points: since(country.observations), ink: "yellow" },
             ]}
           />
           <SourceLine series={[county, country]} notes={false} />

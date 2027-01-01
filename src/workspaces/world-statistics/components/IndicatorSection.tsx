@@ -2,9 +2,9 @@
 
 import { ArrowDown, ArrowRight, ArrowUp, ChartLine, ChevronDown, Download, Globe, type LucideIcon, Table2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ColumnChart } from "@/components/charts/ColumnChart";
-import { useChartCode } from "@/components/charts/load";
+import { inkOf, inkVar } from "@/components/charts/inks";
 import { LineChart, type LineSeries } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { InfoTip } from "@/components/InfoTip";
@@ -12,6 +12,7 @@ import { SeriesTable } from "@/components/SeriesTable";
 import { FreshnessBadge, SourceLine } from "@/components/SourceLine";
 import { Card, Change, Emoji, Notice, Segmented, Skeleton } from "@/components/ui";
 import { fmtDate, fmtPct, fmtReading, fmtShort } from "@/lib/format";
+import { fetchDashboard } from "@/lib/data/load";
 import { useApi, useViewState } from "@/lib/hooks";
 import { changeBetween, changesInPoints, downloadText, isScale, toCsv, windowChange } from "@/lib/observations";
 import { autoPeriod, PERIODS, sliceToPeriod, usefulPeriods } from "@/lib/periods";
@@ -67,7 +68,6 @@ export function RegionPicker({ section }: { section: SectionDef }) {
 
 /** The page's main chart, and beside it (below it on a small screen) a card per indicator that opens in its place. */
 export function IndicatorSection({ section }: { section: SectionDef }) {
-  useChartCode();
   const { keys, asked, active, chosen, update, search } = useChoice(section);
   const router = useRouter();
   const { t } = useT();
@@ -146,6 +146,7 @@ function IndicatorCard({ def, region, active, wide, onSelect }: { def: Indicator
         type="button"
         onClick={onSelect}
         aria-pressed={active}
+        style={def.ink && ({ "--tone": inkVar(def.ink) } as CSSProperties)}
         className={`flex h-full w-full flex-col justify-between gap-1.5 rounded-2xl border px-3 py-2.5 text-left transition-colors duration-150 ${
           active ? "border-[var(--tone)] bg-[color-mix(in_srgb,var(--tone)_9%,var(--panel))]" : "border-border bg-panel hover:border-[color-mix(in_srgb,var(--tone)_50%,var(--border))]"
         }`}
@@ -164,7 +165,7 @@ function IndicatorCard({ def, region, active, wide, onSelect }: { def: Indicator
               <span className="block text-lg font-semibold tabular-nums leading-tight">{change !== null ? <Change value={change}>{fmtPct(change, lang)}</Change> : <>{fmtReading(last[1], s.observations, lang)}{s.unit.startsWith("%") ? "%" : ""}</>}</span>
               {change !== null ? <span className="text-xs text-muted">{t("sinceYear").toLowerCase()}</span> : <Verdict def={def} series={s} />}
             </span>
-            <span className="ml-auto w-20 min-w-0"><Sparkline points={spark} height={28} /></span>
+            <span className="ml-auto w-20 min-w-0 3xl:w-1/2 3xl:[&>svg]:!h-14"><Sparkline points={spark} height={28} signed={def.price} /></span>
           </span>
         ) : data ? (
           <span className="text-xs text-down">{t("error")}</span>
@@ -204,11 +205,17 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
     return usefulPeriods(frequency, first, last).filter((p) => windows.includes(p));
   }, [series, frequency, def]);
   const wanted = search.get("range");
-  const period = nearestPeriod(PERIODS.find((p) => p.id === wanted)?.id ?? autoPeriod(frequency), periods);
+  const period = nearestPeriod(PERIODS.find((p) => p.id === wanted)?.id ?? (comparing && frequency === "A" ? "20y" : autoPeriod(frequency)), periods);
 
   const lines: LineSeries[] = useMemo(
-    () => series.map((s) => ({ name: ts(s.label), points: sliceToPeriod(s.observations, period, s.frequency), unit: ts(s.unit), frequency: s.frequency })),
-    [series, period, ts],
+    () =>
+      series.map((s, i) => {
+        const points = sliceToPeriod(s.observations, period, s.frequency);
+        // A share index alone is green after a rise and red after a fall, like every price change on the page.
+        const ink = inkOf(s.label, series.length === 1) ?? (comparing || i > 0 ? undefined : def.price ? ((windowChange(points) ?? 0) < 0 ? "down" : "up") : def.ink);
+        return { name: ts(s.label), points, unit: ts(s.unit), frequency: s.frequency, ink };
+      }),
+    [series, period, ts, def, comparing],
   );
   const viewOption = (id: PanelView) => {
     const { Icon, text } = VIEWS[id];
@@ -222,10 +229,14 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
   const regionName = !comparing && areas.length === 1 ? ts(areas[0]) : t(`region.${region}` as DictKey);
   const title = comparing ? (def.compareTitle ? tl(def.compareTitle) : t("compareRegions")) : regionName;
 
+  const [saving, setSaving] = useState<"busy" | "failed" | null>(null);
   const saveCsv = async () => {
     // The chart gets a lighter copy of long daily histories. The file has every day.
     const ids = (def.regions[region] ?? []).map((_, i) => (i === 0 ? `${def.key}.${region}` : `${def.key}.${region}.${i}`));
-    const full = comparing ? null : await fetch(`/api/series?ids=${ids.join(",")}`).then((r) => (r.ok ? (r.json() as Promise<SeriesBatchResponse>) : null), () => null);
+    setSaving("busy");
+    const full = comparing ? null : await (fetchDashboard(`/api/series?ids=${ids.join(",")}`) as Promise<SeriesBatchResponse>).catch(() => undefined);
+    setSaving(full === undefined ? "failed" : null);
+    if (full === undefined) return;
     const rows = full ? Object.values(full.series) : series;
     downloadText(`${def.key}-${comparing ? "compare" : region}.csv`, toCsv(rows.map((s) => ({ name: s.label, unit: s.unit, points: s.observations }))));
   };
@@ -237,11 +248,11 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
       <div className="flex items-start gap-2 px-3 pt-3 sm:min-h-11 sm:px-4 sm:pointer-coarse:min-h-13">
         <h2 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug sm:text-base">
           {tl(def.title)}{" "}
-          <span className="before-tip whitespace-nowrap font-normal text-muted">{!comparing && <Emoji>{flagOf(region)}</Emoji>}{title}</span>
+          <span className="before-tip ml-1 whitespace-nowrap font-normal text-muted">{!comparing && <Emoji>{flagOf(region)}</Emoji>}{title}</span>
           <span className="tip-inline"><InfoTip><p>{tl(plain.text)}</p>{notes.map((note) => <p key={note} className="text-muted">{ts(note)}</p>)}</InfoTip></span>
         </h2>
         {series.length > 0 && (
-          <button type="button" onClick={() => void saveCsv()} aria-label={t("downloadCsv")} title={t("downloadCsv")} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-panel-2 hover:text-text max-sm:hidden pointer-coarse:h-10 pointer-coarse:w-10">
+          <button type="button" onClick={() => void saveCsv()} disabled={saving === "busy"} aria-label={t("downloadCsv")} title={t("downloadCsv")} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-panel-2 hover:text-text max-sm:hidden pointer-coarse:h-10 pointer-coarse:w-10">
             <Download size={15} aria-hidden />
           </button>
         )}
@@ -284,6 +295,7 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
                   series={main}
                   normalize={comparing && def.price}
                   tone={section.tone}
+                  scale={def.scale}
                   baseline={def.price ? (main.length === 1 ? main[0].points[0]?.[1] : undefined) : def.baseline}
                   label={`${tl(def.title)}, ${title}`}
                 />
@@ -296,6 +308,7 @@ function IndicatorPanel({ def, section }: { def: IndicatorDef; section: SectionD
                 )}
               </>
             )}
+            {saving === "failed" && <Notice tone="error">{t("error")} <button type="button" className="underline" onClick={() => void saveCsv()}>{t("retry")}</button></Notice>}
             {failed.length > 0 && <Notice tone="warn">{t("loadedPartly", { n: failed.length, total: failed.length + series.length })}: {failed.map((s) => ts(s.label)).join(", ")}</Notice>}
           </div>
         )}
