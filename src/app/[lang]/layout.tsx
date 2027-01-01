@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BottomBar, TopBar } from "@/components/shell/TopBar";
 import { isLang, LANGS } from "@/lib/lang";
 import { QueryWatcher } from "@/lib/query";
 import { SettingsProvider } from "@/lib/settings";
@@ -45,11 +44,7 @@ export default async function RootLayout({ children, params }: { children: React
           <QueryWatcher />
         </Suspense>
         <Words lang={lang}>
-          <SettingsProvider>
-            <TopBar />
-            {children}
-            <BottomBar />
-          </SettingsProvider>
+          <SettingsProvider>{children}</SettingsProvider>
         </Words>
       </body>
     </html>

@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { BASE } from "./lib.mjs";
+import { ask } from "./lib.mjs";
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -26,7 +26,7 @@ const CARDS = [
 const CARD = { width: 292, height: 204, gap: 22, left: 652, top: [-58, 24], pad: 26 };
 
 const wanted = [...new Set(CARDS.flatMap((card) => card.ids))];
-const { series } = await (await fetch(`${BASE}/api/series?ids=${wanted.join(",")}`)).json();
+const { series } = await (await ask(`/api/series?ids=${wanted.join(",")}`)).json();
 const valuesOf = (id, last) => {
   const observations = series[id]?.observations;
   if (!observations?.length) throw new Error(`${id} has no data`);

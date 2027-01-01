@@ -27,13 +27,49 @@ describe("scheduled routes", () => {
   });
 });
 
-describe("a session that ended while the page was open", () => {
-  it("reloads the page, which leads to the sign-in", async () => {
-    const reload = vi.fn();
-    vi.stubGlobal("window", { location: { reload } });
-    vi.stubGlobal("fetch", vi.fn(async () => ({ type: "opaqueredirect", status: 0, ok: false })));
+describe("the page and the server", () => {
+  const answer = (status: number, body: unknown = {}, headers = {}) => new Response(JSON.stringify(body), { status, headers });
+  const stub = (...answers: (Response | Error)[]) => {
+    const ask = vi.fn(async () => {
+      const next = answers.length > 1 ? answers.shift()! : answers[0];
+      if (next instanceof Error) throw next;
+      return next.clone();
+    });
+    const replace = vi.fn();
+    vi.stubGlobal("fetch", ask);
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("window", { location: { replace, pathname: "/sweden/pay", search: "?a=1" } });
+    vi.useFakeTimers();
+    return { ask, replace };
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it("goes to the login when the session has ended, and comes back to the same page", async () => {
+    const { replace } = stub(answer(401));
     void fetchDashboard("/api/pulse");
-    await new Promise((done) => setTimeout(done));
-    expect(reload).toHaveBeenCalledOnce();
+    await vi.runAllTimersAsync();
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/login?next=%2Fsweden%2Fpay%3Fa%3D1");
+  });
+
+  it("tries three times when the connection or the server fails for a moment", async () => {
+    const { ask } = stub(new TypeError("Failed to fetch"), answer(503), answer(200, { ok: 1 }));
+    const loaded = fetchDashboard("/api/pulse");
+    await vi.runAllTimersAsync();
+    expect(await loaded).toEqual({ ok: 1 });
+    expect(ask).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not repeat a question that was wrong, one that has to wait long, or one without a connection", async () => {
+    for (const [first, calls] of [[answer(400, { error: "Invalid period" }), 1], [answer(429, {}, { "retry-after": "60" }), 1]] as const) {
+      const { ask } = stub(first);
+      const loaded = fetchDashboard("/api/pulse").catch((e: Error) => e);
+      await vi.runAllTimersAsync();
+      expect(await loaded).toBeInstanceOf(Error);
+      expect(ask).toHaveBeenCalledTimes(calls);
+    }
+    const { ask } = stub(new TypeError("Failed to fetch"));
+    vi.stubGlobal("navigator", { onLine: false });
+    await expect(fetchDashboard("/api/pulse")).rejects.toThrow("Failed to fetch");
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });
