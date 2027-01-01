@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { REGIONS } from "@/lib/regions";
-import { refusal } from "@/lib/server/cron";
+import { refusal, report } from "@/lib/server/cron";
 import { getListings } from "@/workspaces/world-statistics/services/listings";
 
 export const maxDuration = 60;
@@ -19,5 +19,5 @@ export async function GET(req: NextRequest) {
     const list = await getListings(id, true);
     counts[id] = list.companies.length;
   }
-  return NextResponse.json({ ok: true, counts });
+  return report("listings", { ok: true, counts });
 }

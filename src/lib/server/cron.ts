@@ -14,3 +14,9 @@ export function refusal(req: NextRequest): NextResponse | null {
   if (secret ? isPlatformCall(req.headers.get("authorization"), secret) : !process.env.VERCEL) return null;
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 }
+
+/** The answer of a nightly job. Nobody reads it there, so it also goes to the log of the host. */
+export function report(job: string, result: { ok: boolean } & Record<string, unknown>): NextResponse {
+  console[result.ok ? "log" : "warn"](`${job}: ${JSON.stringify(result)}`);
+  return NextResponse.json(result);
+}
