@@ -3,12 +3,13 @@
  * Opens every page of a running hub in the installed Chrome and walks through what a visitor does.
  *   npm run build && npm start      in one terminal
  *   npm run e2e                     in another; HUB_URL points it at another address
+ * The login has a test of its own: npm run e2e:door
  */
 import { chromium } from "playwright-core";
-import { BASE } from "./lib.mjs";
+import { BASE, sessionCookie } from "./lib.mjs";
 
 /** The phone has the height that is left between the bars of its browser. */
-const SIZES = { phone: [390, 664], small: [320, 640], sideways: [844, 390], tablet: [768, 1024], laptop: [1280, 800], large: [2560, 1440] };
+const SIZES = { phone: [390, 664], small: [320, 640], sideways: [844, 390], tablet: [768, 1024], laptop: [1280, 800], large: [2560, 1440], uhd: [3840, 2160] };
 /** Pages that are lists by design. Every other page opens with a chart. */
 const LISTS = ["world-statistics/overview", "sweden/vacancies", "sweden/guide"];
 /** Pages of plain text, which ask for no data. */
@@ -24,12 +25,14 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 async function open(path, { size = "laptop", lang = "uk", theme = "dark", offline = false } = {}) {
   const [width, height] = SIZES[size];
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1024, isMobile: width < 1024, reducedMotion: "reduce" });
-  await context.addCookies([{ name: "ph.lang", value: lang, url: BASE }]);
+  await context.addCookies([{ name: "ph.lang", value: lang, url: BASE }, { ...sessionCookie(), url: BASE }]);
   await context.addInitScript((t) => localStorage.getItem("ph.theme") ?? localStorage.setItem("ph.theme", t), theme);
   const page = await context.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && !(offline && /Failed to load resource/.test(m.text())) && page.errors.push(m.text()));
+  page.asked = [];
+  page.on("request", (r) => r.url().includes("/api/") && page.asked.push(r.url().slice(BASE.length)));
   if (offline) await page.route("**/api/**", (route) => route.abort());
   page.status = (await page.goto(BASE + path)).status();
   await settled(page);
@@ -65,16 +68,21 @@ async function visit(path, options) {
     canvas: document.querySelector("main canvas")?.getBoundingClientRect().bottom ?? 0,
     bar: document.querySelector("body > nav")?.getBoundingClientRect().top || Infinity,
     text: document.querySelector("main").innerText,
+    unused: Object.keys(window.__early ?? {}),
   }));
+  const twice = page.asked.filter((url, i) => page.asked.indexOf(url) < i);
   check(page.status === 200, name, `status ${page.status}`);
   check(seen.lang === options.lang && seen.title.length > 1, name, `language ${seen.lang}, title "${seen.title}"`);
   check(seen.robots.includes("noindex"), name, "may be indexed");
   check(seen.over <= 0, name, `${seen.over} px wider than the screen`);
   check(!/\bundefined\b|\bNaN\b|\[object/.test(seen.text), name, "shows undefined or NaN");
   check(page.errors.length === 0, name, page.errors[0]);
+  check(seen.unused.length === 0 && twice.length === 0, name, `asks for nothing with ${seen.unused}, asks twice for ${twice}`);
   if (!LISTS.some((list) => path.endsWith(list))) {
     const screen = SIZES[options.size][1];
-    check(seen.chart[0] < screen * 0.75, name, `chart starts at ${seen.chart[0]}`);
+    // A phone held sideways shows little under its bars. There the choice of a model starts with the answer, its chart follows.
+    const sideways = options.size === "sideways";
+    if (!sideways || !path.endsWith("benchmarks/choose")) check(seen.chart[0] < screen * (sideways ? 0.9 : 0.75), name, `chart starts at ${seen.chart[0]}`);
     if (["laptop", "large"].includes(options.size)) check(seen.chart[1] <= screen, name, `chart ends at ${seen.chart[1]}, below the first screen`);
     // Half a line of dates may touch the bar, a curve may not.
     if (options.size === "phone") check(seen.canvas <= seen.bar + 40, name, `chart ends ${Math.round(seen.canvas - seen.bar)} px under the bar`);
@@ -196,6 +204,7 @@ const flows = {
   },
   "A new visitor starts in English in every country, and a choice stays": async (check) => {
     const context = await browser.newContext({ locale: "uk-UA", viewport: { width: 1280, height: 800 } });
+    await context.addCookies([{ ...sessionCookie(), url: BASE }]);
     const page = await context.newPage();
     page.errors = [];
     const lang = () => page.locator("html").getAttribute("lang");
@@ -289,6 +298,58 @@ const flows = {
     check(first > 20_000 && later > first && later - first < 5_000, `${first} kr, then ${later} kr`);
     return page;
   },
+  "Benchmarks: a test, a period and a company go into the address and stay": async (check) => {
+    const page = await open("/benchmarks/overview", { lang: "en" });
+    check(/\d/.test(await page.locator("main section").first().innerText()) && /points behind|ahead of|error/.test(await main(page)), "nobody leads");
+    await page.locator("aside nav a[href*='/benchmarks/tests']").click();
+    await page.waitForURL("**/benchmarks/tests**");
+    await press(page, "Areas", 1);
+    check(page.url().includes("dir=agents"), page.url());
+    const title = () => page.locator("main h2 a").first().innerText();
+    const first = await title();
+    await page.locator("main button[aria-pressed=false]").filter({ hasText: /Vending/ }).first().click();
+    await settled(page);
+    check((await title()) !== first && page.url().includes("test="), `still ${await title()}`);
+    await page.reload();
+    await settled(page);
+    check(/Vending/.test(await title()), "lost after a reload");
+    return page;
+  },
+  "Benchmarks: models can be added to the comparison and taken out": async (check) => {
+    const page = await open("/benchmarks/compare", { lang: "en" });
+    const chosen = () => page.locator("main thead th").allInnerTexts();
+    const before = (await chosen()).length;
+    const add = page.locator("main select").first();
+    await add.selectOption({ index: 1 });
+    await settled(page);
+    const after = await chosen();
+    check(after.length === before + 1 && page.url().includes("m="), `${before} columns, then ${after.length}`);
+    await page.reload();
+    await settled(page);
+    check((await chosen()).join() === after.join(), "lost after a reload");
+    await page.locator("main button[aria-label^='Remove']").first().click();
+    await settled(page);
+    check((await chosen()).length === before, "a model cannot be taken out");
+    return page;
+  },
+  "Benchmarks: every kind of work has an answer with reasons, and own weights change the order": async (check) => {
+    const page = await open("/benchmarks/choose", { lang: "en" });
+    const work = page.locator("main ul button[aria-pressed]");
+    check((await work.count()) === 8, `${await work.count()} kinds of work`);
+    for (let i = 0; i < 8; i++) {
+      await work.nth(i).click();
+      await settled(page);
+      const text = await main(page);
+      check(/Why this one/.test(text) && /Limits/.test(text), `no reasons for number ${i + 1}`);
+    }
+    const order = () => page.locator("main ol").last().innerText();
+    const before = await order();
+    const sliders = page.locator("main input[type=range]");
+    await sliders.last().focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    check((await order()) !== before, "the order does not follow the weights");
+    return page;
+  },
   "The top bar has room for every language": async (check) => {
     let page;
     for (const lang of ["en", "uk", "ru"]) {
@@ -310,7 +371,7 @@ const flows = {
 const started = Date.now();
 const projects = [...new Set((await links("/world-statistics/overview", "header nav a")).map((href) => href.split("/")[1]))];
 const pages = [...new Set((await Promise.all(projects.map((project) => links(`/${project}`, "aside nav a")))).flat())];
-check(pages.length === 19, "The menus", `lead to ${pages.length} pages`);
+check(pages.length === 24, "The menus", `lead to ${pages.length} pages`);
 
 const jobs = [
   ...Object.keys(SIZES).flatMap((size, i) => pages.map((path) => () => visit(path, { size, lang: ["uk", "en", "ru"][i % 3], theme: i % 2 ? "light" : "dark" }))),
@@ -318,11 +379,13 @@ const jobs = [
   ...pages.filter((path) => !TEXTS.includes(path)).map((path) => async () => {
     const page = await open(path, { offline: true, lang: "en" });
     check(page.errors.length === 0, `${path} without data`, page.errors[0]);
+    // A request is tried three times before the page gives up.
+    await page.locator("main").getByText(/try again|retry/i).first().waitFor({ timeout: 15_000 }).catch(() => undefined);
     check(/try again|retry/i.test(await main(page)), `${path} without data`, "offers no other try");
     await page.context().close();
   }),
   ...Object.entries(flows).map(([name, flow]) => async () => {
-    const page = await flow((ok, detail) => check(ok, name, detail));
+    const page = await flow((ok, detail) => check(ok, name, detail)).catch((e) => Promise.reject(new Error(`${name}: ${e}`)));
     check(page.errors.length === 0, name, page.errors[0]);
     await page.context().close();
   }),
