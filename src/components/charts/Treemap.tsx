@@ -6,7 +6,7 @@ import { useSettings, useT } from "@/lib/settings";
 import type { PeriodId } from "@/lib/types";
 import { logoSlug } from "@/workspaces/world-statistics/config/logos";
 import { EChart } from "./EChart";
-import { chartPalette, tooltipBase } from "./theme";
+import { chartPalette, escapeHtml, tooltipBase } from "./theme";
 
 export interface TreemapLeaf {
   id: string;
@@ -144,10 +144,10 @@ export function Treemap({ groups, period, height = 620, onSelect }: Props) {
         ...tooltipBase(theme),
         formatter: (x: { data: { leaf?: TreemapLeaf; name: string } }) => {
           const leaf = x.data.leaf;
-          if (!leaf) return `<b>${x.data.name}</b>`;
+          if (!leaf) return `<b>${escapeHtml(x.data.name)}</b>`;
           const slug = logoSlug(leaf.id);
           const mark = slug ? `<img src="/logos/${slug}.svg" width="16" height="16" style="vertical-align:-3px;background:#fff;border-radius:3px;padding:1px" alt="" /> ` : "";
-          return `${mark}<b>${leaf.name}</b> · ${leaf.label}<br/>${fmtPct(leaf.change, lang)}${leaf.partial ? " *" : ""}<br/><span style="opacity:.75">${fmtUsd(leaf.capUsd, lang)}</span>`;
+          return `${mark}<b>${escapeHtml(leaf.name)}</b> · ${escapeHtml(leaf.label)}<br/>${fmtPct(leaf.change, lang)}${leaf.partial ? " *" : ""}<br/><span style="opacity:.75">${fmtUsd(leaf.capUsd, lang)}</span>`;
         },
       },
       series: [
@@ -222,6 +222,7 @@ export function Treemap({ groups, period, height = 620, onSelect }: Props) {
   return (
     <div ref={box} className="relative" onWheel={(e) => e.ctrlKey && setZoomed(true)} onTouchMove={(e) => e.touches.length > 1 && setZoomed(true)}>
       <EChart
+        map
         key={zoom}
         option={option}
         label={t("view.heatmap")}

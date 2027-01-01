@@ -69,7 +69,7 @@ export function ColumnChart({ columns, format, label, height = 200, hero = false
               />
               {values && (
                 <span
-                  className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] leading-none tabular-nums ${chosen ? "font-semibold text-text" : "text-muted max-sm:hidden"}`}
+                  className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] leading-none tabular-nums ${chosen ? "font-semibold text-text" : `text-muted ${columns.length > 6 ? "max-sm:hidden" : ""}`}`}
                   style={up ? { bottom: `calc(${100 - zero + size}% + 4px)` } : { top: `calc(${zero + size}% + 4px)` }}
                 >
                   {format(c.value)}
@@ -113,7 +113,7 @@ export function SignedBars({ items, label, sort = true }: { items: SignedBar[]; 
   return (
     <ul aria-label={label} className="space-y-1.5">
       {rows.map((r) => (
-        <li key={r.id} className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-[13px]" title={r.detail}>
+        <li key={r.id} className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_3.5rem] items-center sm:grid-cols-[minmax(7.5rem,28%)_minmax(0,1fr)_3.5rem] gap-3 text-[13px]" title={r.detail}>
           <span className="truncate">{r.label}</span>
           <span aria-hidden className="relative h-4">
             <span className="absolute inset-y-[-3px] w-px bg-faint/60" style={{ left: `${zero}%` }} />

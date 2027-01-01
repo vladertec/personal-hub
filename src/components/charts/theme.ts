@@ -1,3 +1,5 @@
+import { inkName, type LineInk } from "./inks";
+
 type Theme = "dark" | "light";
 
 /**
@@ -18,13 +20,19 @@ export function seriesColors(theme: Theme): string[] {
 export function chartPalette(theme: Theme) {
   return theme === "dark"
     ? { text: "#e7eef8", muted: "#93a4c0", grid: "#1f2b40", axis: "#3d5170", panel: "#111a2b", tooltipBg: "#182338", border: "#2a3b56", up: "#3dcc84", down: "#f07178" }
-    : { text: "#17191d", muted: "#5d6370", grid: "#eceef2", axis: "#c9cdd5", panel: "#ffffff", tooltipBg: "#ffffff", border: "#e1e4ea", up: "#157a45", down: "#bd2f28" };
+    : { text: "#17191d", muted: "#5d6370", grid: "#eceef2", axis: "#c9cdd5", panel: "#ffffff", tooltipBg: "#ffffff", border: "#e1e4ea", up: "#147642", down: "#bd2f28" };
 }
 
-/** A topic colour as a plain value, because a canvas cannot read CSS variables. */
-export function toneColor(tone: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(`--tone-${tone}`).trim();
-}
+/** A colour of globals.css as a plain value, because a canvas cannot read CSS variables. */
+const cssColor = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export const toneColor = (tone: string) => cssColor(`--tone-${tone}`);
+export const inkColor = (ink: LineInk) => cssColor(inkName(ink));
+
+/** The light shade under a line that stands alone: it starts faint and ends in nothing, so the line stays the sharpest thing in the chart. */
+export const areaUnder = (color: string) => ({ type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}29` }, { offset: 1, color: `${color}00` }] });
+
+/** The thin line under the pointer. It lies below the series, so the marker on the line stays whole. */
+export const pointerLine = (theme: Theme) => ({ type: "line" as const, z: 1, lineStyle: { color: chartPalette(theme).axis, type: "solid" as const, width: 1 }, label: { show: false } });
 
 /** Shared tooltip chrome so every chart uses the same radius, type size, and border. */
 export function tooltipBase(theme: Theme) {
@@ -36,10 +44,14 @@ export function tooltipBase(theme: Theme) {
     padding: [8, 10] as [number, number],
     confine: true,
     textStyle: { color: p.text, fontSize: 12, fontFamily: "inherit" },
-    extraCssText: "border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);max-width:min(340px,80vw);white-space:normal;",
+    extraCssText: "border-radius:8px;box-shadow:none;max-width:min(340px,80vw);white-space:normal;",
   };
 }
 
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
+
+/** One line of a tooltip: the colour of the series, its name and its value. */
+export const tooltipRow = (color: string, name: string, value: string): string =>
+  `<div style="display:flex;gap:8px;align-items:baseline;margin-top:3px"><span style="flex:none;width:10px;height:3px;border-radius:2px;background:${color};align-self:center"></span><span style="flex:1">${escapeHtml(name)}</span><span style="font-variant-numeric:tabular-nums;font-weight:600">${escapeHtml(value)}</span></div>`;

@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { chartPalette } from "@/components/charts/theme";
 import { DataGate } from "@/components/DataGate";
-import { useChartCode } from "@/components/charts/load";
 import { Card, CardHeader, Change, Emoji } from "@/components/ui";
 import { fmtPct } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -46,7 +45,6 @@ function read(asset: AssetMarket) {
 }
 
 export function TrendSection() {
-  useChartCode();
   const { period, coin, update } = useCryptoView(TREND_PERIODS, "1y");
   const market = useApi<MarketResponse>(`/api/crypto/market?period=${period}&pad=200`);
   return (
@@ -60,8 +58,15 @@ function Body({ data, coin, onCoin, bar }: { data: MarketResponse; coin: AssetId
   const colorOf = useAssetColor();
   const rows = useMemo(() => data.assets.map(read), [data.assets]);
   const row = rows.find((r) => r.asset.id === coin) ?? rows[0];
-  const ink = chartPalette(theme);
-  const zip = (values: (number | null)[]) => row.asset.price.flatMap(([d], i): [string, number | null][] => (d >= data.windowStart && values[i] !== null ? [[d, values[i]]] : []));
+  const lines = useMemo(() => {
+    const ink = chartPalette(theme);
+    const zip = (values: (number | null)[]) => row.asset.price.flatMap(([d], i): [string, number | null][] => (d >= data.windowStart && values[i] !== null ? [[d, values[i]]] : []));
+    return [
+      { name: assetById(row.asset.id).name, color: colorOf(row.asset.id), points: zip(row.asset.price.map(([, v]) => v)) },
+      { name: t("crypto.trend.ma", { n: 50 }), color: ink.text, width: 1.5, points: zip(row.ma50) },
+      { name: t("crypto.trend.ma", { n: 200 }), color: ink.muted, width: 1.5, dashed: true, points: zip(row.ma200) },
+    ];
+  }, [row, data.windowStart, theme, colorOf, t]);
   const heat = row.rsi === null ? null : row.rsi >= 70 ? "hot" : row.rsi <= 30 ? "cold" : "normal";
 
   return (
@@ -93,14 +98,7 @@ function Body({ data, coin, onCoin, bar }: { data: MarketResponse; coin: AssetId
             <span><span className="text-lg font-semibold"><Change value={row.gap}>{fmtPct(row.gap, lang)}</Change></span> <span className="text-muted">{t("crypto.trend.gap")}</span></span>
             {heat && heat !== "normal" && <span><span className="font-semibold">{t(`crypto.trend.${heat}`)}.</span> <span className="text-muted">{t(`crypto.trend.${heat}Hint`)}</span></span>}
           </p>
-          <SeriesChart
-            hero
-            series={[
-              { name: assetById(row.asset.id).name, color: colorOf(row.asset.id), points: zip(row.asset.price.map(([, v]) => v)) },
-              { name: t("crypto.trend.ma", { n: 50 }), color: ink.text, width: 1.5, points: zip(row.ma50) },
-              { name: t("crypto.trend.ma", { n: 200 }), color: ink.muted, width: 1.5, dashed: true, points: zip(row.ma200) },
-            ]}
-          />
+          <SeriesChart hero series={lines} />
         </div>
       </Card>
     </>

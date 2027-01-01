@@ -1,9 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { DataGate } from "@/components/DataGate";
-import { useChartCode } from "@/components/charts/load";
-import { seriesColors } from "@/components/charts/theme";
+import { inkVar } from "@/components/charts/inks";
+import { inkColor, seriesColors } from "@/components/charts/theme";
 import { Card, CardHeader, Change, Notice, Skeleton } from "@/components/ui";
 import { fmtDate, fmtPct, fmtUsd } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -21,7 +22,6 @@ import { useCryptoView } from "./useCryptoView";
 
 /** The whole market first, with its three largest coins beside it. */
 export function OverviewSection() {
-  useChartCode();
   const { period, update } = useCryptoView(CRYPTO_PERIODS, "3m");
   const market = useApi<GlobalResponse>(`/api/crypto/global?period=${period}`);
   return (
@@ -44,6 +44,7 @@ function WholeMarket({ data, period, bar }: { data: GlobalResponse; period: Cryp
   const { theme } = useSettings();
   const label = usePeriodLabel();
   const change = windowReturn(data.marketCap);
+  const line = useMemo(() => [{ name: t("marketCap"), color: seriesColors(theme)[0], points: data.marketCap }], [t, theme, data.marketCap]);
   return (
     <Card className="appear flex min-w-0 flex-col">
       <CardHeader title={t("crypto.whole")} info={t("crypto.wholeSub")} right={bar} />
@@ -54,7 +55,7 @@ function WholeMarket({ data, period, bar }: { data: GlobalResponse; period: Cryp
           <span className="text-lg font-semibold"><Change value={change}>{fmtPct(change, lang)}</Change> <span className="text-[13px] font-normal text-muted">{label(period)}</span></span>
           {period !== "1d" && <span className="text-[13px]"><Change value={data.change24h}>{fmtPct(data.change24h, lang)}</Change> <span className="text-muted">{label("1d")}</span></span>}
         </p>
-        <SeriesChart usd hero series={[{ name: t("marketCap"), color: seriesColors(theme)[0], points: data.marketCap }]} />
+        <SeriesChart usd hero series={line} />
         <p className="mt-auto text-xs text-faint">CoinMarketCap, CoinGecko, Binance</p>
       </div>
     </Card>
@@ -63,8 +64,15 @@ function WholeMarket({ data, period, bar }: { data: GlobalResponse; period: Cryp
 
 function Shares({ data }: { data: GlobalResponse }) {
   const { t } = useT();
-  const { theme } = useSettings();
   const colorOf = useAssetColor();
+  const lines = useMemo(
+    () => [
+      { name: "Bitcoin", color: colorOf("btc"), points: data.btcDominance },
+      { name: "Ethereum", color: colorOf("eth"), points: data.ethDominance },
+      { name: t("crypto.rest"), color: inkColor("neutral"), points: data.restDominance },
+    ],
+    [t, colorOf, data.btcDominance, data.ethDominance, data.restDominance],
+  );
   return (
     <Card>
       <CardHeader title={t("crypto.shares")} info={t("crypto.btcShareHint")} />
@@ -74,11 +82,7 @@ function Shares({ data }: { data: GlobalResponse }) {
           min={0}
           max={100}
           unit="%"
-          series={[
-            { name: "Bitcoin", color: colorOf("btc"), points: data.btcDominance },
-            { name: "Ethereum", color: colorOf("eth"), points: data.ethDominance },
-            { name: t("crypto.rest"), color: seriesColors(theme)[2], points: data.restDominance },
-          ]}
+          series={lines}
         />
       </div>
     </Card>
@@ -90,7 +94,6 @@ const COLUMN = "grid gap-3 md:grid-cols-3 xl:grid-cols-1 xl:grid-rows-3";
 function Coins({ period }: { period: CryptoPeriodId }) {
   const { t, lang } = useT();
   const label = usePeriodLabel();
-  const colorOf = useAssetColor();
   const spot = useApi<OverviewResponse>("/api/crypto/overview");
   const market = useApi<MarketResponse>(`/api/crypto/market?period=${period}`);
   const series = market.data ?? market.previous;
@@ -107,7 +110,7 @@ function Coins({ period }: { period: CryptoPeriodId }) {
               const points = row && series ? inWindow(row.price, series.windowStart) : [];
               const change = windowReturn(points);
               return (
-                <li key={quote.id} style={{ "--tone": colorOf(quote.id) } as React.CSSProperties} className="tone-card grid grid-cols-[minmax(0,1fr)_7rem] items-end gap-x-4 gap-y-2 rounded-2xl border border-border bg-panel p-3 xl:grid-cols-1 xl:grid-rows-[auto_minmax(0,1fr)_auto]">
+                <li key={quote.id} style={{ "--tone": inkVar(asset.ink) } as React.CSSProperties} className="tone-card grid grid-cols-[minmax(0,1fr)_7rem] items-end gap-x-4 gap-y-2 rounded-2xl border border-border bg-panel p-3 xl:grid-cols-1 xl:grid-rows-[auto_minmax(0,1fr)_auto]">
                   <div className="col-span-full flex items-center gap-2">
                     <AssetMark id={quote.id} size={24} />
                     <h2 className="flex-1 text-sm font-semibold">{asset.name}</h2>

@@ -1,9 +1,9 @@
 // Loaded lazily by <EChart>; registers only the chart types this app uses.
-import { LineChart, ScatterChart, TreemapChart } from "echarts/charts";
+import { LineChart, ScatterChart } from "echarts/charts";
 import {
-  DataZoomComponent,
-  GridComponent,
-  LegendComponent,
+  DataZoomInsideComponent,
+  GridSimpleComponent,
+  LegendPlainComponent,
   MarkAreaComponent,
   MarkLineComponent,
   TooltipComponent,
@@ -14,11 +14,10 @@ import { CanvasRenderer } from "echarts/renderers";
 echarts.use([
   LineChart,
   ScatterChart,
-  TreemapChart,
-  GridComponent,
+  GridSimpleComponent,
   TooltipComponent,
-  LegendComponent,
-  DataZoomComponent,
+  LegendPlainComponent,
+  DataZoomInsideComponent,
   MarkLineComponent,
   MarkAreaComponent,
   CanvasRenderer,

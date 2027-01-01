@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { Observation } from "@/lib/types";
 
 /** Points beyond this are invisible at card size. */
@@ -12,6 +13,7 @@ const LONG_GAP = 1500 * 86_400_000;
  * with `signed` the colour of its direction, for prices.
  */
 export function Sparkline({ points, height = 36, signed = false, fill = true }: { points: Observation[]; height?: number; signed?: boolean; fill?: boolean }) {
+  const id = `s${useId().replace(/\W/g, "")}`;
   if (points.length < 2) return <div style={{ height }} />;
   const step = Math.max(1, Math.ceil(points.length / MAX_POINTS));
   const shown = points.filter((_, i) => i % step === 0 || i === points.length - 1);
@@ -27,8 +29,13 @@ export function Sparkline({ points, height = 36, signed = false, fill = true }: 
   const whole = path.lastIndexOf("M") === 0;
   return (
     <svg aria-hidden viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="w-full" style={{ height }}>
-      {fill && whole && <path d={`${path}L100,${height}L0,${height}Z`} fill={color} opacity="0.14" />}
-      <path d={path} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {fill && whole && (
+        <>
+          <linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.16" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient>
+          <path d={`${path}L100,${height}L0,${height}Z`} fill={`url(#${id})`} />
+        </>
+      )}
+      <path d={path} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

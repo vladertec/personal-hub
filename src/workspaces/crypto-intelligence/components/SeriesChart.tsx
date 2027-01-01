@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { EChart } from "@/components/charts/EChart";
-import { chartPalette, seriesColors, tooltipBase } from "@/components/charts/theme";
+import { areaUnder, chartPalette, escapeHtml, pointerLine, seriesColors, tooltipBase, tooltipRow } from "@/components/charts/theme";
 import { timeTicks } from "@/components/charts/timeTicks";
-import { axisFormatter, fmtNumber, fmtTick, fmtUsd } from "@/lib/format";
+import { axisFormatter, fmtDate, fmtNumber, fmtTick, fmtUsd } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
 
 export interface ChartSeries {
@@ -31,12 +31,18 @@ interface Props {
   digits?: number;
   /** Dollar amounts, shortened: a market cap is not a 13-digit number. */
   usd?: boolean;
+  /** The newest values in the legend. Off where the page already gives a figure for the whole period. */
+  values?: boolean;
 }
 
 /** Line or bar chart on a time axis. Nulls break the line instead of being filled in. */
-export function SeriesChart({ series, height = 360, hero, log = false, baseline, guides, min, max, unit = "", digits = 2, usd = false }: Props) {
+export function SeriesChart({ series: all, height = 360, hero, log = false, baseline, guides, min, max, unit = "", digits = 2, usd = false, values: latest = true }: Props) {
   const { theme } = useSettings();
-  const { lang } = useT();
+  const { t, lang } = useT();
+  const [hidden, setHidden] = useState<string[]>([]);
+  // The last line cannot be switched off.
+  const toggle = (name: string) => setHidden((was) => (was.includes(name) ? was.filter((n) => n !== name) : was.length < all.length - 1 ? [...was, name] : was));
+  const series = useMemo(() => all.filter((s) => !hidden.includes(s.name)), [all, hidden]);
 
   const intraday = series.some((s) => s.points.some((pt) => String(pt[0]).includes("T")));
 
@@ -51,16 +57,21 @@ export function SeriesChart({ series, height = 360, hero, log = false, baseline,
       useUTC: !intraday,
       color: seriesColors(theme),
       textStyle: { color: p.text, fontFamily: "inherit" },
-      grid: { left: 8, right: 16, top: series.length > 1 ? 36 : 16, bottom: 12, containLabel: true },
-      legend: series.length > 1 ? { top: 0, left: 0, type: "scroll" as const, textStyle: { color: p.muted, fontSize: 12 }, icon: "roundRect", itemWidth: 10, itemHeight: 4 } : undefined,
+      grid: { left: 8, right: 16, top: 16, bottom: 12, containLabel: true },
       tooltip: {
         trigger: "axis" as const,
         ...tooltipBase(theme),
-        valueFormatter: (v: number | null) => (v == null || Number.isNaN(v) ? "—" : formatValue(v)),
+        axisPointer: pointerLine(theme),
+        formatter: (params: { seriesName: string; color: string; value: [string, number | null] }[]) => {
+          const at = params[0]?.value[0];
+          if (!at) return "";
+          return `<div style="opacity:.75">${escapeHtml(fmtDate(at, "D", lang))}</div>${params.map((x) => tooltipRow(x.color, x.seriesName, x.value[1] == null ? "—" : formatValue(x.value[1]))).join("")}`;
+        },
       },
       xAxis: {
         type: "time" as const,
         axisLine: { lineStyle: { color: p.axis } },
+        axisTick: { show: false },
         axisLabel: {
           color: p.muted,
           hideOverlap: true,
@@ -86,8 +97,12 @@ export function SeriesChart({ series, height = 360, hero, log = false, baseline,
         type: s.kind ?? "line",
         connectNulls: false,
         showSymbol: false,
+        symbol: "circle",
+        symbolSize: 6,
         barMaxWidth: 8,
-        lineStyle: { width: s.width ?? 2, type: s.dashed ? "dashed" : "solid", color: s.color },
+        emphasis: { scale: 1.6 },
+        lineStyle: { width: s.width ?? 2, type: s.dashed ? "dashed" : "solid", color: s.color, cap: "round", join: "round" },
+        areaStyle: all.length === 1 && s.kind !== "bar" && s.color ? { origin: "start", color: areaUnder(s.color) } : undefined,
         itemStyle: s.color && !s.signed ? { color: s.color } : undefined,
         data: s.points.map(([t, v]) => (s.signed && v != null ? { value: [t, v], itemStyle: { color: v >= 0 ? p.up : p.down } } : [t, v])),
         markLine:
@@ -96,9 +111,30 @@ export function SeriesChart({ series, height = 360, hero, log = false, baseline,
             : undefined,
       })),
     };
-  }, [series, intraday, log, baseline, guides, min, max, unit, digits, usd, theme, lang]);
+  }, [series, all.length, intraday, log, baseline, guides, min, max, unit, digits, usd, theme, lang]);
 
   const ticks = useCallback((from: number, to: number, max: number) => timeTicks(from, to, max, intraday), [intraday]);
 
-  return <EChart option={option} ticks={ticks} height={height} hero={hero} label={series.map((s) => s.name).join(", ")} />;
+  return (
+    <div className={all.length > 1 ? "with-legend" : undefined}>
+      {all.length > 1 && (
+        <ul className="mb-2 flex gap-x-1 gap-y-0.5 max-sm:overflow-x-auto max-sm:whitespace-nowrap max-sm:[scrollbar-width:none] sm:flex-wrap" aria-label={t("legend")}>
+          {all.map((s) => {
+            const on = !hidden.includes(s.name);
+            const last = s.points.findLast(([, v]) => v != null)?.[1];
+            return (
+              <li key={s.name} className="shrink-0">
+                <button type="button" onClick={() => toggle(s.name)} aria-pressed={on} className={`flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-left text-xs transition-colors duration-150 hover:bg-panel-2 ${on ? "text-text" : "text-faint"}`}>
+                  <span aria-hidden className="h-0 w-3.5 shrink-0 border-t-[3px]" style={{ borderColor: on ? s.color : "var(--border)", borderStyle: s.dashed ? "dashed" : "solid" }} />
+                  <span>{s.name}</span>
+                  {latest && last != null && <span className="tabular-nums text-muted">{usd ? fmtUsd(last, lang) : `${fmtNumber(last, digits, lang)}${unit}`}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <EChart option={option} ticks={ticks} height={height} hero={hero} label={all.map((s) => s.name).join(", ")} />
+    </div>
+  );
 }

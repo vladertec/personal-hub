@@ -1,6 +1,7 @@
 "use client";
 
-import { seriesColors } from "@/components/charts/theme";
+import { useCallback } from "react";
+import { inkColor } from "@/components/charts/theme";
 import { Notice, Segmented } from "@/components/ui";
 import { useSettings, useT } from "@/lib/settings";
 import { assetById, type AssetId } from "../config/assets";
@@ -16,7 +17,9 @@ export function usePeriodLabel(): (id: CryptoPeriodId) => string {
 /** Chart colour of a coin in the current theme. */
 export function useAssetColor(): (id: AssetId) => string {
   const { theme } = useSettings();
-  return (id) => seriesColors(theme)[assetById(id).colorSlot];
+  // The colours are read from the theme in use, so a new theme needs a new function.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useCallback((id: AssetId) => inkColor(assetById(id).ink), [theme]);
 }
 
 export function PeriodBar({ periods, value, onChange }: { periods: readonly CryptoPeriodId[]; value: CryptoPeriodId; onChange: (period: CryptoPeriodId) => void }) {

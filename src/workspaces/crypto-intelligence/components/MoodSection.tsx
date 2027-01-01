@@ -1,15 +1,15 @@
 "use client";
 
-import { LineChart } from "@/components/charts/LineChart";
+import { useMemo } from "react";
+import { LineChart, type LineSeries } from "@/components/charts/LineChart";
 import { DataGate } from "@/components/DataGate";
-import { useChartCode } from "@/components/charts/load";
 import { Gauge } from "@/components/Gauge";
 import { Card, CardHeader, Emoji, Notice, Skeleton } from "@/components/ui";
 import { fmtPct, fmtUsd } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { sliceToPeriod } from "@/lib/periods";
 import { useT } from "@/lib/settings";
-import type { Observation, PeriodId, SeriesBatchResponse } from "@/lib/types";
+import type { Observation, PeriodId, SeriesBatchResponse, SeriesResult } from "@/lib/types";
 import { Fact, Facts } from "@/components/Facts";
 import { assetById } from "../config/assets";
 import { fearBand } from "../domain/copy";
@@ -20,7 +20,6 @@ import { SeriesChart } from "./SeriesChart";
 import { useCryptoView } from "./useCryptoView";
 
 export function MoodSection() {
-  useChartCode();
   const { period, update } = useCryptoView(MOOD_PERIODS, "1y");
   const state = useApi<SentimentResponse>(`/api/crypto/sentiment?period=${period}`);
   const shown = state.data ?? state.previous;
@@ -48,6 +47,7 @@ function before(history: Observation[], days: number): number | null {
 function Fear({ data, bar }: { data: SentimentResponse; bar: React.ReactNode }) {
   const { t, tl } = useT();
   const fear = data.fearGreed;
+  const line = useMemo((): LineSeries[] => [{ name: t("crypto.mood.fear"), unit: "0–100", frequency: "D", points: fear?.history ?? [] }], [t, fear]);
   if (!fear) return <Notice tone="warn">{t("crypto.mood.none")}</Notice>;
   const week = before(fear.history, 7);
   const month = before(fear.history, 30);
@@ -64,11 +64,14 @@ function Fear({ data, bar }: { data: SentimentResponse; bar: React.ReactNode }) 
             </p>
           </div>
         </div>
-        {fear.history.length > 1 && <LineChart hero tone="jobs" label={t("crypto.mood.fear")} series={[{ name: t("crypto.mood.fear"), unit: "0–100", frequency: "D", points: fear.history }]} baseline={50} />}
+        {fear.history.length > 1 && <LineChart hero tone="jobs" label={t("crypto.mood.fear")} series={line} baseline={50} scale={FEAR_SCALE} />}
       </div>
     </Card>
   );
 }
+
+/** The index calls the outer quarters extreme. */
+const FEAR_SCALE = { min: 0, max: 100, low: 25, high: 75 };
 
 /** The yearly figure of the server as the move of one ordinary day, which people can picture. */
 const daily = (annualized: number) => annualized / Math.sqrt(365);
@@ -76,12 +79,13 @@ const daily = (annualized: number) => annualized / Math.sqrt(365);
 function Swings({ data }: { data: SentimentResponse }) {
   const { t, lang } = useT();
   const colorOf = useAssetColor();
+  const lines = useMemo(() => data.volatility.map((row) => ({ name: assetById(row.id).name, color: colorOf(row.id), points: row.rolling.map(([d, v]): Observation => [d, daily(v)]) })), [data.volatility, colorOf]);
   return (
     <Card className="md:max-xl:col-span-2">
       <CardHeader title={<><Emoji>🎢</Emoji>{t("crypto.mood.swings")}</>} info={t("crypto.mood.swingsSub")} />
       <div className="space-y-3 p-3 sm:px-4">
         <Facts>{data.volatility.map((row) => <Fact key={row.id} label={assetById(row.id).name} value={row.annualized == null ? "—" : `± ${fmtPct(daily(row.annualized), lang, false)}`} />)}</Facts>
-        {data.volatility.some((row) => row.rolling.length > 1) && <SeriesChart unit="%" height={240} series={data.volatility.map((row) => ({ name: assetById(row.id).name, color: colorOf(row.id), points: row.rolling.map(([d, v]): Observation => [d, daily(v)]) }))} />}
+        {data.volatility.some((row) => row.rolling.length > 1) && <SeriesChart unit="%" height={240} values={false} series={lines} />}
       </div>
     </Card>
   );
@@ -120,31 +124,29 @@ const MONEY = [
 
 /** Dollars waiting inside crypto, and dollars at work in it. */
 function Money({ period }: { period: CryptoPeriodId }) {
+  const state = useApi<SeriesBatchResponse>(`/api/series?ids=${MONEY.map((c) => c.id).join(",")}`);
+  return <>{MONEY.map((card) => <MoneyCard key={card.id} card={card} series={state.data?.series[card.id]} failed={!!state.error} retry={state.retry} period={period} />)}</>;
+}
+
+function MoneyCard({ card, series, failed, retry, period }: { card: (typeof MONEY)[number]; series?: SeriesResult; failed: boolean; retry: () => void; period: CryptoPeriodId }) {
   const { t, ts, lang } = useT();
-  const { data, error, retry } = useApi<SeriesBatchResponse>(`/api/series?ids=${MONEY.map((c) => c.id).join(",")}`);
+  const points = useMemo(() => (series ? sliceToPeriod(series.observations, period as PeriodId, "D") : []), [series, period]);
+  const line = useMemo((): LineSeries[] => [{ name: t(card.title), unit: ts(series?.unit ?? ""), frequency: "D", points }], [t, ts, card, series, points]);
   return (
-    <>
-      {MONEY.map((card) => {
-        const series = data?.series[card.id];
-        const points = series ? sliceToPeriod(series.observations, period as PeriodId, "D") : [];
-        return (
-          <Card key={card.id}>
-            <CardHeader title={<><Emoji>{card.emoji}</Emoji>{t(card.title)}</>} info={t(card.hint)} right={points.length > 0 && series && <span className="text-lg font-semibold tabular-nums">{fmtUsd(points.at(-1)![1] * 1e9, lang)}</span>} />
-            <div className="p-3 sm:px-4">
-              {points.length > 1 && series ? (
-                <>
-                  <LineChart height={260} tone="crypto" label={t(card.title)} series={[{ name: t(card.title), unit: ts(series.unit), frequency: "D", points }]} />
-                  <p className="mt-2 text-xs text-muted"><a href={series.source.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{series.source.name}</a></p>
-                </>
-              ) : error || series ? (
-                <Notice tone="error">{t("error")} <button type="button" className="underline" onClick={retry}>{t("retry")}</button></Notice>
-              ) : (
-                <Skeleton className="h-[17rem] w-full" />
-              )}
-            </div>
-          </Card>
-        );
-      })}
-    </>
+    <Card>
+      <CardHeader title={<><Emoji>{card.emoji}</Emoji>{t(card.title)}</>} info={t(card.hint)} right={points.length > 0 && <span className="text-lg font-semibold tabular-nums">{fmtUsd(points.at(-1)![1] * 1e9, lang)}</span>} />
+      <div className="p-3 sm:px-4">
+        {points.length > 1 && series ? (
+          <>
+            <LineChart height={260} tone="crypto" label={t(card.title)} series={line} />
+            <p className="mt-2 text-xs text-muted"><a href={series.source.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{series.source.name}</a></p>
+          </>
+        ) : failed || series ? (
+          <Notice tone="error">{t("error")} <button type="button" className="underline" onClick={retry}>{t("retry")}</button></Notice>
+        ) : (
+          <Skeleton className="h-[17rem] w-full" />
+        )}
+      </div>
+    </Card>
   );
 }

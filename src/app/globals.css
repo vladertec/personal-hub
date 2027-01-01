@@ -28,6 +28,17 @@
   --tone-luxury: #4ade80;
   --tone-crypto: #f5b942;
   --tone-neutral: #94a3b8;
+  --openai: #10a37f;
+  --anthropic: #d97757;
+  --google: #4285f4;
+  --ink-blue: #2a80cf;
+  --ink-orange: #ec8a1e;
+  --ink-teal: #23aa83;
+  --ink-yellow: #fdcf4f;
+  --ink-pink: #ea84b9;
+  --ink-violet: #9e8eff;
+  --ink-red: #e4423d;
+  --ink-neutral: #bacce1;
   color-scheme: dark;
 }
 
@@ -40,7 +51,7 @@ html.light {
   --muted: #5d6370;
   --faint: #666d7a;
   --accent: #2f62cb;
-  --up: #157a45;
+  --up: #147642;
   --down: #bd2f28;
   --warn: #8a5f08;
   --tone-technology: #7c3aed;
@@ -55,6 +66,17 @@ html.light {
   --tone-luxury: #15903f;
   --tone-crypto: #a16207;
   --tone-neutral: #64748b;
+  --openai: #10a37f;
+  --anthropic: #d97757;
+  --google: #4285f4;
+  --ink-blue: #1d68da;
+  --ink-orange: #e26210;
+  --ink-teal: #03967b;
+  --ink-yellow: #deab02;
+  --ink-pink: #df6fc2;
+  --ink-violet: #5d28a3;
+  --ink-red: #ba151c;
+  --ink-neutral: #525d71;
   color-scheme: light;
 }
 
@@ -200,6 +222,13 @@ body {
   max-height: max(var(--chart-hero), calc(100svh - 14rem - var(--bar)));
 }
 
+/* The names of several lines take a row of the same height on a phone. */
+@media (max-width: 40rem) {
+  .with-legend > .chart-hero {
+    height: max(11.5rem, calc(var(--chart-hero) - 2.25rem));
+  }
+}
+
 /* A phone on its side has room for the chart or for everything above it, not for both. */
 @media (max-height: 30rem) {
   :root {
@@ -211,6 +240,13 @@ body {
 @media (min-width: 100rem) and (min-height: 50rem) {
   :root {
     --chart-hero: clamp(22rem, 50svh, 60rem);
+  }
+}
+
+/* With nothing below it, the main chart uses the rest of the first screen: 23rem is everything that stands around it. */
+@media (min-width: 64rem) and (min-height: 42rem) {
+  .page-width > :last-child {
+    --chart-hero: clamp(20rem, 100svh - 23rem, 75rem);
   }
 }
 
@@ -235,8 +271,7 @@ body {
   overflow: hidden;
   transition:
     border-color 0.15s,
-    transform 0.15s,
-    box-shadow 0.15s;
+    transform 0.15s;
 }
 
 .tone-card::before {
@@ -252,7 +287,6 @@ body {
   a.tone-card:hover,
   button.tone-card:hover {
     border-color: color-mix(in srgb, var(--tone, var(--accent)) 60%, var(--border));
-    box-shadow: 0 6px 20px color-mix(in srgb, var(--tone, var(--accent)) 14%, transparent);
     transform: translateY(-1px);
   }
 }
@@ -285,3 +319,21 @@ body {
   }
 }
 
+/* Lines and dots of the plain SVG charts move to their new place when a filter changes. */
+.plot-line {
+  transition: d 0.35s ease;
+}
+
+.plot-dot {
+  transition:
+    cx 0.35s ease,
+    cy 0.35s ease,
+    r 0.12s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plot-line,
+  .plot-dot {
+    transition: none;
+  }
+}

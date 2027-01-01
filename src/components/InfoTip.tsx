@@ -47,7 +47,7 @@ export function InfoTip({ children, label }: { children: ReactNode; label?: stri
         <Info size={15} aria-hidden />
       </button>
       {open && (
-        <span ref={bubble} role="note" className="copy absolute left-1/2 top-full z-30 -ml-36 block w-72 max-w-[calc(100vw-1.5rem)] space-y-1.5 whitespace-normal rounded-xl border border-border bg-panel-2 p-3 text-left text-xs font-normal text-text shadow-lg">
+        <span ref={bubble} role="note" className="copy absolute left-1/2 top-full z-30 -ml-36 block w-72 max-w-[calc(100vw-1.5rem)] space-y-1.5 whitespace-normal rounded-xl border border-border bg-panel-2 p-3 text-left text-xs font-normal text-text">
           {children}
         </span>
       )}

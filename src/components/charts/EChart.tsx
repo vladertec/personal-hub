@@ -2,7 +2,7 @@
 
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
 import { useCallback, useEffect, useRef } from "react";
-import { loadCharts } from "./load";
+import { afterPaint, loadCharts, loadMap } from "./load";
 
 interface Props {
   option: EChartsCoreOption;
@@ -12,6 +12,8 @@ interface Props {
   minHeight?: number;
   /** Takes its height from the screen, see .chart-hero. */
   hero?: boolean;
+  /** A map of rectangles, which needs a part of the library of its own. */
+  map?: boolean;
   /** What the chart shows, for screen readers. The numbers are in the table view. */
   label?: string;
   /** Labels of the time axes for the visible range and the number that fits. Asked again after a resize or a zoom. */
@@ -25,7 +27,7 @@ const LABEL_WIDTH = 78;
 const REPLACE = ["series", "grid", "xAxis", "yAxis", "dataZoom"];
 
 /** Thin ECharts wrapper: lazy-loads the library, resizes with its container, disposes on unmount. */
-export function EChart({ option, height = 380, maxVh = 52, minHeight = 220, hero = false, label, ticks, onClick }: Props) {
+export function EChart({ option, height = 380, maxVh = 52, minHeight = 220, hero = false, map = false, label, ticks, onClick }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
   const clickRef = useRef(onClick);
@@ -48,7 +50,7 @@ export function EChart({ option, height = 380, maxVh = 52, minHeight = 220, hero
 
   useEffect(() => {
     let disposed = false;
-    let observer: ResizeObserver | undefined;
+    let stop = () => {};
 
     // ECharts cancels every wheel event over the chart, also those it does not use, and the page
     // would stop scrolling there. It gets to see only ctrl + wheel, which zooms.
@@ -59,32 +61,49 @@ export function EChart({ option, height = 380, maxVh = 52, minHeight = 220, hero
     box?.addEventListener("wheel", keepScrolling, { capture: true, passive: true });
     box?.addEventListener("mousewheel", keepScrolling, { capture: true, passive: true });
 
-    const start = ({ default: echarts }: Awaited<ReturnType<typeof loadCharts>>) => {
+    const start = (library: Awaited<ReturnType<typeof loadCharts>>) => {
       if (disposed || !el.current) return;
-      const instance = echarts.init(el.current);
+      const pixels = Math.max(1, window.devicePixelRatio);
+      const instance = library.default.init(el.current, null, { devicePixelRatio: pixels });
       chart.current = instance;
+      // A canvas is drawn for one density of pixels. On another monitor or at another zoom it would be stretched and look soft.
+      const density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      const redraw = () => {
+        if (Math.max(1, window.devicePixelRatio) === pixels) return;
+        stop();
+        start(library);
+      };
+      density.addEventListener("change", redraw);
+      window.addEventListener("resize", redraw);
       instance.setOption(optionRef.current, { replaceMerge: REPLACE });
       placeTicks();
       instance.on("datazoom", placeTicks);
       instance.on("click", (p) => clickRef.current?.(p as Parameters<NonNullable<Props["onClick"]>>[0]));
-      observer = new ResizeObserver(() => {
+      const observer = new ResizeObserver(() => {
+        // It reports once at the start, when nothing has changed yet.
+        if (!el.current || (el.current.clientWidth === instance.getWidth() && el.current.clientHeight === instance.getHeight())) return;
         instance.resize();
         placeTicks();
       });
       observer.observe(el.current);
+      stop = () => {
+        density.removeEventListener("change", redraw);
+        window.removeEventListener("resize", redraw);
+        observer.disconnect();
+        instance.dispose();
+        chart.current = null;
+      };
     };
     // Without the library the numbers beside the chart and the table still work.
-    loadCharts().then(start, () => {});
+    afterPaint().then(map ? loadMap : loadCharts).then(start, () => {});
 
     return () => {
       disposed = true;
       box?.removeEventListener("wheel", keepScrolling, true);
       box?.removeEventListener("mousewheel", keepScrolling, true);
-      observer?.disconnect();
-      chart.current?.dispose();
-      chart.current = null;
+      stop();
     };
-  }, [placeTicks]);
+  }, [placeTicks, map]);
 
   useEffect(() => {
     optionRef.current = option;
