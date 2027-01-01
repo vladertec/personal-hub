@@ -53,13 +53,23 @@ function parseKline(row: unknown[], interval: string): Kline | null {
   return ts == null || close == null ? null : { t: barTime(ts, interval), c: close };
 }
 
+const BINANCE = ["https://api.binance.com", "https://data-api.binance.vision"];
+
+/** Binance's public market data has a second address, for places where the first one refuses. */
+async function binance(path: string): Promise<unknown> {
+  try {
+    return await fetchJson<unknown>(BINANCE[0] + path, { headers: UA }, 6_000);
+  } catch {
+    return fetchJson<unknown>(BINANCE[1] + path, { headers: UA }, 6_000);
+  }
+}
+
 /** Walks forward. One page is 1000 bars; daily history from 2017 needs a few pages. */
 export async function fetchKlines(symbol: string, interval: string, startMs: number, endMs: number): Promise<Kline[]> {
   const out: Kline[] = [];
   let cursor = startMs;
   for (let page = 0; page < 8; page++) {
-    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${cursor}&endTime=${endMs}&limit=1000`;
-    const rows = await fetchJson<unknown>(url, { headers: UA });
+    const rows = await binance(`/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${cursor}&endTime=${endMs}&limit=1000`);
     if (!Array.isArray(rows) || rows.length === 0) break;
     for (const row of rows) {
       if (!Array.isArray(row)) continue;
@@ -81,7 +91,7 @@ export interface BxTicker {
 
 export async function fetchTickers(symbols: string[]): Promise<BxTicker[]> {
   const list = encodeURIComponent(JSON.stringify(symbols));
-  const json = await fetchJson<unknown>(`https://api.binance.com/api/v3/ticker/24hr?symbols=${list}`, { headers: UA });
+  const json = await binance(`/api/v3/ticker/24hr?symbols=${list}`);
   if (!Array.isArray(json)) throw new Error("Binance tickers unavailable");
   return json as BxTicker[];
 }

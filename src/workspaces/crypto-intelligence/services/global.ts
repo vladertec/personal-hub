@@ -51,21 +51,25 @@ function column(rows: CmcGlobalPoint[], pick: (row: CmcGlobalPoint) => number | 
   const out: Observation[] = [];
   for (const row of rows) {
     const value = pick(row);
-    if (value != null && Number.isFinite(value)) out.push([row.t, value]);
+    if (value != null && Number.isFinite(value) && value > 0) out.push([row.t, value]);
   }
   return out;
 }
 
-/**
- * Whole-market change over 24 hours, from hourly totals. Every page uses this one: the figure CoinGecko
- * publishes can disagree with its own coins, for example -4.4% on a day when the three largest rose.
- */
-async function marketChange24h(): Promise<number | null> {
-  const day = await rememberShort("crypto:global:day:v1", 60_000, () => {
+/** Hourly totals of the last day, the newest there are. */
+const lastHours = () =>
+  rememberShort("crypto:global:day:v1", 60_000, () => {
     const end = new Date();
     return loadRange(new Date(end.getTime() - 30 * 60 * 60 * 1000), end, "1h");
   });
-  return changeBack(column(day.data, (row) => row.cap), DAY);
+
+/** A daily line is kept for hours. Its last day is the newest hourly total, so the headline is never older than the one of a short period. */
+export function withNewest(days: CmcGlobalPoint[], hours: CmcGlobalPoint[]): CmcGlobalPoint[] {
+  const newest = hours.at(-1);
+  if (!newest) return days;
+  const today = newest.t.slice(0, 10);
+  if (today < (days.at(-1)?.t ?? "")) return days;
+  return [...days.filter((row) => row.t < today), { ...newest, t: today }];
 }
 
 export async function getGlobal(period: CryptoPeriodId): Promise<GlobalResponse> {
@@ -77,7 +81,9 @@ export async function getGlobal(period: CryptoPeriodId): Promise<GlobalResponse>
     interval === "1d"
       ? await remember(`crypto:global:v3:${period}`, 6 * 60 * 60 * 1000, load)
       : await rememberShort(`crypto:global:v2:${period}`, 60_000, load);
-  const rows = hit.data;
+  const day = await lastHours().catch(() => null);
+  const newest = day && !day.stale ? day : null;
+  const rows = interval === "1d" && newest ? withNewest(hit.data, newest.data) : hit.data;
   if (rows.length === 0) throw new Error("CoinMarketCap returned no market cap");
 
   const marketCap = column(rows, (row) => row.cap);
@@ -86,8 +92,10 @@ export async function getGlobal(period: CryptoPeriodId): Promise<GlobalResponse>
     notices.push({ id: "globalPartial", vars: { date: rows[0].t.slice(0, 10) } });
   }
 
-  // The chart's own spacing depends on the period, so the 24-hour figure always comes from hourly bars.
-  const change24h = (await marketChange24h().catch(() => null)) ?? changeBack(marketCap, DAY);
+  // The chart's own spacing depends on the period, so the 24-hour figure always comes from hourly bars. Every page
+  // uses this one: the figure CoinGecko publishes can disagree with its own coins, for example -4.4% on a day when
+  // the three largest rose.
+  const change24h = (day && changeBack(column(day.data, (row) => row.cap), DAY)) ?? changeBack(marketCap, DAY);
 
   return {
     period,
@@ -97,8 +105,8 @@ export async function getGlobal(period: CryptoPeriodId): Promise<GlobalResponse>
     ethDominance: column(rows, (row) => row.eth),
     restDominance: column(rows, (row) => (row.btc == null || row.eth == null ? null : Math.max(0, 100 - row.btc - row.eth))),
     change24h,
-    fetchedAt: new Date(hit.savedAt).toISOString(),
-    stale: hit.stale,
+    fetchedAt: new Date(interval === "1d" && newest ? newest.savedAt : hit.savedAt).toISOString(),
+    stale: hit.stale && !(interval === "1d" && newest),
     notices,
   };
 }

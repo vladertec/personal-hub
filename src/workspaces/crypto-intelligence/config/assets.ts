@@ -1,3 +1,5 @@
+import type { Ink } from "@/components/charts/inks";
+
 export type AssetId = "btc" | "eth" | "bnb";
 
 export interface AssetDef {
@@ -10,8 +12,8 @@ export interface AssetDef {
   binance: string;
   /** Coin Metrics community asset code. */
   cm: string;
-  /** Place in the shared chart palette, so a coin has the same colour on every chart. */
-  colorSlot: number;
+  /** Close to the coin's own brand, the same on every chart. */
+  ink: Ink;
 }
 
 /** Fixed set. Order is the order of every chart and table. */
@@ -23,7 +25,7 @@ export const ASSETS: AssetDef[] = [
     cg: "bitcoin",
     binance: "BTCUSDT",
     cm: "btc",
-    colorSlot: 3,
+    ink: "orange",
   },
   {
     id: "eth",
@@ -32,7 +34,7 @@ export const ASSETS: AssetDef[] = [
     cg: "ethereum",
     binance: "ETHUSDT",
     cm: "eth",
-    colorSlot: 0,
+    ink: "violet",
   },
   {
     id: "bnb",
@@ -41,7 +43,7 @@ export const ASSETS: AssetDef[] = [
     cg: "binancecoin",
     binance: "BNBUSDT",
     cm: "bnb",
-    colorSlot: 5,
+    ink: "yellow",
   },
 ];
 

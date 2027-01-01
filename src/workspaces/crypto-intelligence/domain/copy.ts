@@ -14,9 +14,9 @@ const NOTES: Record<string, L10n> = {
     ru: "Binance недоступен. Цены поступают из CoinGecko.",
   },
   snapshotFallback: {
-    en: "CoinGecko was unreachable. Prices come from Binance, without market cap and record highs.",
-    uk: "CoinGecko недоступний. Ціни надходять із Binance, без капіталізації та історичних максимумів.",
-    ru: "CoinGecko недоступен. Цены поступают из Binance, без капитализации и исторических максимумов.",
+    en: "CoinGecko was unreachable. Prices come from Binance.",
+    uk: "CoinGecko недоступний. Ціни надходять із Binance.",
+    ru: "CoinGecko недоступен. Цены поступают из Binance.",
   },
   dailyLag: {
     en: "Daily history is behind. The last close on file is {date}.",

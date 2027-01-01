@@ -60,6 +60,7 @@ function volatilityOf(period: CryptoPeriodId): Promise<{ rows: VolatilityRow[]; 
 export async function getSentiment(period: CryptoPeriodId): Promise<SentimentResponse> {
   const startMs = windowStart(period).getTime();
   const [fear, funding, vol] = await Promise.all([fearHistory().catch(() => null), fundingRows(), volatilityOf(period)]);
+  if (!fear && !vol && funding.every((r) => r.row.rate === null)) throw new Error("No source of the mood answers");
   const history = (fear?.data.history ?? []).filter(([t]) => Date.parse(`${t}T00:00:00Z`) >= startMs);
   return {
     fearGreed: fear?.data.value != null && fear.data.at ? { value: fear.data.value, at: fear.data.at, history } : null,

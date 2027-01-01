@@ -28,7 +28,9 @@ function closes(bars: Kline[]): Observation[] {
 }
 
 async function binanceBars(asset: AssetDef, interval: string, startMs: number): Promise<Kline[]> {
-  const hit = await rememberShort(`crypto:klines:v1:${asset.binance}:${interval}:${startMs}`, 60_000, () =>
+  // The key names the length of the window, not its moving start, so the last good copy is found again.
+  const hours = Math.round((Date.now() - startMs) / 3_600_000);
+  const hit = await rememberShort(`crypto:klines:v2:${asset.binance}:${interval}:${hours}`, 60_000, () =>
     fetchKlines(asset.binance, interval, startMs, Date.now()),
   );
   return hit.data;

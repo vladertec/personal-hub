@@ -53,12 +53,34 @@ async function loadBinance(): Promise<Body> {
   };
 }
 
+/** After this long a price is old, and Binance has a live one. */
+const OLD = 10 * 60_000;
+
+/**
+ * CoinGecko first. When it fails, live prices come from Binance, and the last CoinGecko copy still
+ * tells the record price and the number of coins, which hardly change in a day.
+ */
 export async function getOverview(): Promise<OverviewResponse> {
-  try {
-    const hit = await rememberShort("crypto:overview:cg:v3", 60_000, loadGecko);
-    return { ...hit.data, fetchedAt: new Date(hit.savedAt).toISOString(), stale: hit.stale };
-  } catch {
-    const hit = await rememberShort("crypto:overview:bx:v2", 60_000, loadBinance);
-    return { ...hit.data, fetchedAt: new Date(hit.savedAt).toISOString(), stale: hit.stale };
-  }
+  const gecko = await rememberShort("crypto:overview:cg:v3", 60_000, loadGecko).catch(() => null);
+  const answer = (body: Body, savedAt: number, stale: boolean): OverviewResponse => ({ ...body, fetchedAt: new Date(savedAt).toISOString(), stale });
+  if (gecko && (!gecko.stale || Date.now() - gecko.savedAt < OLD)) return answer(gecko.data, gecko.savedAt, gecko.stale);
+  const live = await rememberShort("crypto:overview:bx:v2", 60_000, loadBinance).catch(() => null);
+  if (live && (!live.stale || !gecko || live.savedAt > gecko.savedAt)) return answer(gecko ? withRecords(live.data, gecko.data) : live.data, live.savedAt, live.stale);
+  if (gecko) return answer(gecko.data, gecko.savedAt, true);
+  throw new Error("Neither CoinGecko nor Binance answers");
+}
+
+export function withRecords(live: Body, older: Body): Body {
+  const assets = live.assets.map((a) => {
+    const old = older.assets.find((x) => x.id === a.id);
+    if (!old || a.price == null) return a;
+    const record = old.ath != null && a.price > old.ath ? { ath: a.price, athDate: new Date().toISOString() } : { ath: old.ath, athDate: old.athDate };
+    return {
+      ...a,
+      ...record,
+      athDistancePct: record.ath ? (a.price / record.ath - 1) * 100 : null,
+      marketCap: old.marketCap && old.price ? (old.marketCap / old.price) * a.price : null,
+    };
+  });
+  return { ...live, assets };
 }
