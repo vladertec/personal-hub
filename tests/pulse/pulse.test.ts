@@ -23,7 +23,7 @@ function wave(seed: number, push = 0, last = 3): number[] {
 
 const members = ["a", "b", "c", "d"];
 const sector = (good: (1 | -1)[] = [1, 1, 1, 1]): Sector => ({
-  id: "economy", tone: "economy", icon: "economy", emoji: "", title: { en: "", uk: "", ru: "" }, href: "/", words: "health", highlights: [],
+  id: "economy", tone: "economy", icon: "economy", emoji: "", title: { en: "", uk: "", ru: "" }, short: { en: "", uk: "", ru: "" }, href: "/", words: "health", highlights: [],
   members: members.map((id, i) => ({ series: id, read: "level", good: good[i] })),
 });
 const data = (push: number): Record<string, SeriesResult> => Object.fromEntries(members.map((id, i) => [id, series(months(START, wave(i + 1, push)))]));

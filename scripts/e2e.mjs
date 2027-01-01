@@ -240,6 +240,16 @@ const flows = {
     return page;
   },
   "The world today opens with the short card, and its areas lead further": async (check) => {
+    for (const [size, lang, limit] of [["small", "ru", 170], ["phone", "uk", 170], ["tablet", "uk", 150]]) {
+      const narrow = await open("/world-statistics/overview", { size, lang });
+      const { height, spill, tiles } = await narrow.evaluate(() => {
+        const card = document.querySelector("main section");
+        const links = [...card.querySelectorAll("li a")];
+        return { height: card.getBoundingClientRect().height, tiles: links.length, spill: links.filter((a) => [...a.children].some((el) => !el.classList.contains("sr-only") && el.getBoundingClientRect().width > a.clientWidth)).length };
+      });
+      check(height <= limit && tiles === 10 && spill === 0, `${size}, ${lang}: ${height} px high, ${tiles} tiles, ${spill} words wider than their tile`);
+      await narrow.context().close();
+    }
     const page = await open("/world-statistics/overview", { lang: "en" });
     check((await page.locator("main h2").first().innerText()).includes("In one minute"), `starts with "${await page.locator("main h2").first().innerText()}"`);
     const link = page.locator("main section").first().locator("a").first();

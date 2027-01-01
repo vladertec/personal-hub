@@ -23,7 +23,7 @@ export function OverviewSection() {
   if (!data) {
     return (
       <>
-        <Skeleton className="h-96 w-full rounded-2xl sm:h-60" />
+        <Skeleton className="h-[9.875rem] w-full rounded-2xl sm:h-[11.125rem] md:h-[8.125rem]" />
         <SectorCardsSkeleton count={SHOWN.length} />
       </>
     );
