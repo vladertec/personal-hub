@@ -198,20 +198,20 @@ body {
 :root {
   --chart-hero: clamp(13.5rem, 44svh, 40rem);
   /* Height of the top bar: larger where fingers use it. */
-  --bar: 3.5rem;
+  --bar: 4rem;
 }
 
 @media (min-width: 64rem) {
   :root {
-    --bar: 3rem;
+    --bar: 3.75rem;
   }
 }
 
 /* The browser of a phone keeps a fifth of the screen for itself. The chart then gives way, so that its
-   dates stay above the bar at the bottom: 29.5rem is that bar and everything that stands over the chart. */
+   dates stay above the bar at the bottom: 30rem is that bar and everything that stands over the chart. */
 @media (max-width: 40rem) {
   :root {
-    --chart-hero: clamp(12.5rem, 100svh - 29.5rem, 44svh);
+    --chart-hero: clamp(12.5rem, 100svh - 30rem, 44svh);
   }
 }
 
@@ -233,7 +233,7 @@ body {
 @media (max-height: 30rem) {
   :root {
     --chart-hero: 11rem;
-    --bar: 3rem;
+    --bar: 3.25rem;
   }
 }
 

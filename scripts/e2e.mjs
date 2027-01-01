@@ -223,9 +223,9 @@ const flows = {
     const page = await open("/world-statistics/jobs", { size: "tablet", lang: "ru" });
     const sizes = () => page.evaluate(() => [document.querySelector("header"), document.querySelector("header button[aria-busy]")].map((el) => el.getBoundingClientRect().height));
     const [bar, button] = await sizes();
-    check(bar === 56 && button >= 44, `tablet: bar ${bar}, button ${button}`);
+    check(bar === 64 && button >= 44, `tablet: bar ${bar}, button ${button}`);
     await page.setViewportSize({ width: 1280, height: 800 });
-    check((await sizes())[0] === 48, `laptop: bar ${(await sizes())[0]}`);
+    check((await sizes())[0] === 60, `laptop: bar ${(await sizes())[0]}`);
     return page;
   },
   "A figure on the world pages that is not the world's says whose it is": async (check) => {

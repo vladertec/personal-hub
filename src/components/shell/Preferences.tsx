@@ -18,7 +18,7 @@ const item = "flex items-center justify-center gap-1 rounded-md px-2 transition-
 export function Preferences({ large = false }: { large?: boolean }) {
   const { t, lang } = useT();
   const { setLang, theme, setTheme } = useSettings();
-  const size = large ? "min-h-10 flex-1 text-sm" : "min-h-9 min-w-9 text-sm lg:min-h-7 lg:min-w-0 lg:text-xs";
+  const size = large ? "min-h-10 flex-1 text-sm" : "min-h-9 min-w-9 text-[15px] lg:min-h-8 lg:text-sm";
 
   return (
     <div className={`flex gap-2 ${large ? "flex-col" : "items-center"}`}>
@@ -50,7 +50,7 @@ export function Preferences({ large = false }: { large?: boolean }) {
               onClick={() => setTheme(id)}
               className={`${item} ${size} ${theme === id ? "bg-panel-2 text-text" : "text-muted hover:text-text"}`}
             >
-              {id === "dark" ? <Moon aria-hidden className="size-4 lg:size-3.5" /> : <Sun aria-hidden className="size-4 lg:size-3.5" />}
+              {id === "dark" ? <Moon aria-hidden className="size-[18px] lg:size-4" /> : <Sun aria-hidden className="size-[18px] lg:size-4" />}
               {large && name}
             </button>
           );
