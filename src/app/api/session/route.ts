@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { forgetAttempts, pauseOf, returnAttempt, takeAttempt, visitorOf } from "@/lib/server/attempts";
 import { isOwnPage } from "@/lib/server/origin";
 import { Busy, isPassword } from "@/lib/server/password";
-import { createSession, isConfigured, isSecure, SESSION_DAYS, sessionCookie } from "@/lib/session";
+import { cookieOf, createSession, isConfigured, isSecure } from "@/lib/session";
 
 export const maxDuration = 10;
 export const dynamic = "force-dynamic";
@@ -55,18 +55,16 @@ export async function POST(req: NextRequest) {
   }
   forgetAttempts(visitor);
 
-  const secure = isSecure(req.nextUrl);
   const res = answer(req, null);
-  res.cookies.set(sessionCookie(secure), await createSession(), { path: "/", httpOnly: true, secure, sameSite: "lax", maxAge: SESSION_DAYS * 86_400 });
+  res.cookies.set(cookieOf(await createSession(), isSecure(req.nextUrl)));
   return res;
 }
 
 /** Ends the session on this device. */
 export async function DELETE(req: NextRequest) {
   if (!isOwnPage(req)) return answer(req, "foreign");
-  const secure = isSecure(req.nextUrl);
   const res = answer(req, null);
-  res.cookies.set(sessionCookie(secure), "", { path: "/", httpOnly: true, secure, sameSite: "lax", maxAge: 0 });
+  res.cookies.set({ ...cookieOf("", isSecure(req.nextUrl)), maxAge: 0 });
   // The figures the browser has kept go too.
   res.headers.set("Clear-Site-Data", '"cache"');
   return res;

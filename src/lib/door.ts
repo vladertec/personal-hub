@@ -1,6 +1,6 @@
+import { HOME } from "@/workspaces/registry";
 import { clearStored } from "./clientStore";
 import { forgetGoodUntil } from "./early";
-import { visiblePath } from "./lang";
 
 /** Set when somebody leaves, so that other tabs and pages kept for the Back button close too. It is no proof of anything. */
 const LEFT = "ph.left";
@@ -13,12 +13,11 @@ export const BACK_SCRIPT = `try{if(localStorage.getItem("${LEFT}")&&performance.
 
 let leaving = false;
 
-/** The session has ended. The login brings the reader back to the same page. The promise never settles, so no error flashes up. */
+/** The session has ended. The promise never settles, so no error flashes up. */
 export function toLogin(): Promise<never> {
   if (!leaving) {
     leaving = true;
-    const { pathname, search } = window.location;
-    window.location.replace(`/login?next=${encodeURIComponent(visiblePath(pathname) + search)}`);
+    window.location.replace("/login");
   }
   return new Promise(() => undefined);
 }
@@ -47,13 +46,30 @@ export async function logOut(): Promise<boolean> {
   return true;
 }
 
-/** Called after the right password. */
+/** Called after the right password. Opens the hub. */
 export function cameIn() {
   try {
     localStorage.removeItem(LEFT);
   } catch {
     // See above.
   }
+  window.location.replace(HOME);
+}
+
+/**
+ * A login page that the browser kept, or that waited in another tab, does not know that somebody has
+ * come in since. It asks when it opens and when it is looked at again: the server sends a reader
+ * with a session away from it.
+ */
+export function watchLogin(): () => void {
+  const look = async () => {
+    if (document.hidden) return;
+    const res = await fetch("/login", { method: "HEAD", redirect: "manual", cache: "no-store" }).catch(() => null);
+    if (res?.type === "opaqueredirect") cameIn();
+  };
+  void look();
+  document.addEventListener("visibilitychange", look);
+  return () => document.removeEventListener("visibilitychange", look);
 }
 
 export function watchDoor(): () => void {

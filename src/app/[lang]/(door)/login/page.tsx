@@ -28,7 +28,7 @@ export default function LoginPage() {
       </svg>
       <div className="relative flex justify-end p-3 sm:p-4"><Preferences /></div>
       <main className="relative grid flex-1 place-items-center px-4 pb-24 pt-4">
-        <div className="appear w-full max-w-[22rem] rounded-2xl border border-border bg-panel p-6 sm:p-7">
+        <div className="appear relative w-full max-w-[22rem] rounded-2xl border border-border bg-panel p-6 sm:p-7">
           <span className="tile grid h-11 w-11 place-items-center rounded-xl"><AppIcon name="hub" size={24} /></span>
           <h1 className="mt-4 text-xl font-semibold tracking-tight">{SITE_NAME}</h1>
           <LoginForm />

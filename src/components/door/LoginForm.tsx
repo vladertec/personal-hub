@@ -2,8 +2,7 @@
 
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { cameIn, forgetFigures } from "@/lib/door";
-import { nextPath } from "@/lib/nextPath";
+import { cameIn, forgetFigures, watchLogin } from "@/lib/door";
 import { useT } from "@/lib/settings";
 
 type Problem = "wrong" | "wait" | "busy" | "unset" | "foreign" | "offline";
@@ -20,9 +19,17 @@ export function LoginForm() {
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [wait, setWait] = useState(0);
+  const [forgets, setForgets] = useState(false);
 
   // An answer that was still on its way when the reader left may have been stored after the clean-up.
   useEffect(() => void forgetFigures(), []);
+  useEffect(watchLogin, []);
+
+  // Safari and Firefox refuse a private tab its own files. Such a tab also loses the login when it
+  // closes, and nothing on this side can change that, so the page says why it asks again.
+  useEffect(() => {
+    navigator.storage?.getDirectory?.().catch((e: Error) => setForgets(e.name === "UnknownError" || e.name === "SecurityError"));
+  }, []);
 
   useEffect(() => {
     const told = new URLSearchParams(window.location.search).get("problem") as Problem | null;
@@ -47,7 +54,6 @@ export function LoginForm() {
       const res = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ password }) });
       if (res.ok) {
         cameIn();
-        window.location.replace(nextPath(new URLSearchParams(window.location.search).get("next")));
         return;
       }
       const body = (await res.json().catch(() => null)) as { problem?: Problem; seconds?: number } | null;
@@ -95,6 +101,7 @@ export function LoginForm() {
         {sending && <LoaderCircle size={18} aria-hidden className="motion-safe:animate-spin" />}
         {t(sending ? "door.checking" : "door.enter")}
       </button>
+      {forgets && <p className="absolute inset-x-0 top-full mt-3 rounded-xl bg-bg/85 px-4 py-2 text-center text-[13px] leading-snug text-muted">{t("door.private")}</p>}
     </form>
   );
 }

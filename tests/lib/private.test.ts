@@ -44,11 +44,11 @@ describe("the page and the server", () => {
   };
   afterEach(() => vi.useRealTimers());
 
-  it("goes to the login when the session has ended, and comes back to the same page", async () => {
+  it("goes to the login when the session has ended", async () => {
     const { replace } = stub(answer(401));
     void fetchDashboard("/api/pulse");
     await vi.runAllTimersAsync();
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/login?next=%2Fsweden%2Fpay%3Fa%3D1");
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/login");
   });
 
   it("tries three times when the connection or the server fails for a moment", async () => {

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { nextPath } from "@/lib/nextPath";
-import { createSession, isConfigured, isOpen, isSession, SESSION_DAYS } from "@/lib/session";
+import { cookieOf, createSession, isConfigured, isOpen, isSession, SESSION_DAYS } from "@/lib/session";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2027, 0, 1);
@@ -18,6 +17,14 @@ describe("session", () => {
     expect(await isSession(token, NOW)).toBe(true);
     expect(await isSession(token, NOW + 30 * DAY - 1)).toBe(true);
     expect(await isSession(token, NOW + 30 * DAY + 1)).toBe(false);
+  });
+
+  it("is sent again with what is left of the 30 days, never with more", async () => {
+    const token = await createSession(NOW);
+    expect(cookieOf(token, true, NOW)).toMatchObject({ name: "__Host-ph.session", value: token, httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 30 * 86_400 });
+    expect(cookieOf(token, false, NOW + 10 * DAY)).toMatchObject({ name: "ph.session", maxAge: 20 * 86_400 });
+    expect(cookieOf(token, true, NOW + 31 * DAY).maxAge).toBe(0);
+    expect(cookieOf(token, true, NOW - DAY).maxAge).toBe(30 * 86_400);
   });
 
   it("does not come from the future", async () => {
@@ -54,16 +61,5 @@ describe("session", () => {
     }
     vi.stubEnv("NODE_ENV", "development");
     expect(isOpen()).toBe(true);
-  });
-});
-
-describe("page after the login", () => {
-  it("is a page of the hub", () => {
-    expect(nextPath("/world-statistics/markets?region=us&period=5y")).toBe("/world-statistics/markets?region=us&period=5y");
-    expect(nextPath("/sweden/overview")).toBe("/sweden/overview");
-  });
-
-  it("is never another site, the login itself or an API", () => {
-    for (const bad of [null, undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "/x/..//evil.example", "/./\\evil.example", "/\t/evil.example", "javascript:alert(1)", "/login", "/login?next=/login", "/en/login", "/api/pulse", "/_next/data", `/${"a".repeat(600)}`]) expect(nextPath(bad), String(bad).slice(0, 40)).toBe("/");
   });
 });

@@ -14,6 +14,21 @@ const encoder = new TextEncoder();
 /** The prefix makes a browser take the cookie only over https, from this host and for all of it. */
 export const sessionCookie = (secure: boolean) => (secure ? "__Host-ph.session" : "ph.session");
 
+/**
+ * The cookie as the browser gets it. It is sent once more with every page that is opened, because some
+ * browsers keep a cookie from a page longer than one from a script's request. Its life is counted
+ * from the login each time, so sending it again never makes it longer.
+ */
+export const cookieOf = (token: string, secure: boolean, now = Date.now()) => ({
+  name: sessionCookie(secure),
+  value: token,
+  path: "/",
+  httpOnly: true,
+  secure,
+  sameSite: "lax" as const,
+  maxAge: Math.round(Math.max(0, Math.min(LIFE_MS, parseInt(token, 36) + LIFE_MS - now)) / 1000),
+});
+
 /** Only a local copy runs without https. */
 export const isSecure = (url: { protocol: string }) => url.protocol === "https:" || !!process.env.VERCEL;
 

@@ -27,6 +27,7 @@ async function open(path, { size = "laptop", lang = "uk", theme = "dark", offlin
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1024, isMobile: width < 1024, reducedMotion: "reduce" });
   await context.addCookies([{ name: "ph.lang", value: lang, url: BASE }, { ...sessionCookie(), url: BASE }]);
   await context.addInitScript((t) => localStorage.getItem("ph.theme") ?? localStorage.setItem("ph.theme", t), theme);
+  await context.addInitScript(inVisit);
   const page = await context.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e)));
@@ -37,6 +38,12 @@ async function open(path, { size = "laptop", lang = "uk", theme = "dark", offlin
   page.status = (await page.goto(BASE + path)).status();
   await settled(page);
   return page;
+}
+
+/** As if the visit had started on another page. A new one opens the first page, which the test of the login checks. */
+function inVisit() {
+  sessionStorage.setItem("ph.visit", "1");
+  localStorage.setItem("ph.seen", String(Date.now()));
 }
 
 const settled = async (page) => {

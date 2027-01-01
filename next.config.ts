@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 import { BROWSER_ORIGINS } from "./src/lib/data/access";
-import { PROJECTS } from "./src/workspaces/registry";
+import { HOME, PROJECTS } from "./src/workspaces/registry";
 
 /** The last-resort copies are read by path, so the build has to be told to ship them. */
 const SNAPSHOTS = ["./data/snapshots/**"];
@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
     "/api/cron/series": SNAPSHOTS,
   },
   redirects: async () => [
-    { source: "/", destination: `/${PROJECTS[0].slug}/${PROJECTS[0].defaultPage}`, permanent: false },
+    { source: "/", destination: HOME, permanent: false },
     ...PROJECTS.map((p) => ({ source: `/${p.slug}`, destination: `/${p.slug}/${p.defaultPage}`, permanent: false })),
   ],
   headers: async () => [

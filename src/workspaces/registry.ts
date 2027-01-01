@@ -70,6 +70,9 @@ export const PROJECTS: ProjectDef[] = [
   },
 ];
 
+/** The first page of the hub. Every new visit starts here. */
+export const HOME = `/${PROJECTS[0].slug}/${PROJECTS[0].defaultPage}`;
+
 export function getProject(slug: string) {
   return PROJECTS.find((p) => p.slug === slug);
 }

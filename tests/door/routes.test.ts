@@ -53,16 +53,31 @@ describe("door", () => {
     }
   });
 
-  it("sends a page to the login and brings the reader back", async () => {
+  it("sends a page to the login, and the login of somebody inside to the first page", async () => {
     const res = await middleware(ask("/world-statistics/markets?region=us"));
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe(`${HOST}/login?next=${encodeURIComponent("/world-statistics/markets?region=us")}`);
+    expect(res.headers.get("location")).toBe(`${HOST}/login`);
     for (const path of ["/", "/en/sweden/overview", "/en/world-statistics/overview.rsc", "/nothing.txt", "/loginx", "/_next/image", "/_next/data/x.json", "/api"]) {
       expect(matcher.test(path), path).toBe(true);
       expect([307, 401], path).toContain((await middleware(ask(path))).status);
     }
-    const back = await middleware(ask("/login?next=%2Fsweden%2Fpay", await createSession()));
-    expect(back.headers.get("location")).toBe(`${HOST}/sweden/pay`);
+    for (const path of ["/login", "/uk/login", "/login?next=https%3A%2F%2Fevil.example"]) {
+      expect((await middleware(ask(path, await createSession()))).headers.get("location"), path).toBe(`${HOST}/world-statistics/overview`);
+    }
+  });
+
+  it("sends the cookie again with an opened page, for the days that are left, and with nothing else", async () => {
+    const opened = (path: string, cookie: string, dest = "document") => new NextRequest(HOST + path, { headers: { cookie: `__Host-ph.session=${cookie}`, "sec-fetch-dest": dest } });
+    const token = await createSession(Date.now() - 12 * 86_400_000);
+    for (const path of ["/sweden/pay", "/uk/sweden/pay"]) {
+      const again = (await middleware(opened(path, token))).cookies.get("__Host-ph.session")!;
+      expect(again).toMatchObject({ value: token, httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+      expect(Math.abs(again.maxAge! - 18 * 86_400)).toBeLessThan(5);
+    }
+    expect((await middleware(opened("/sweden/pay", token, "empty"))).cookies.get("__Host-ph.session")).toBeUndefined();
+    expect((await middleware(opened("/api/pulse", token))).cookies.get("__Host-ph.session")).toBeUndefined();
+    const over = await middleware(opened("/sweden/pay", await createSession(Date.now() - 31 * 86_400_000)));
+    expect([over.status, over.cookies.get("__Host-ph.session")]).toEqual([307, undefined]);
   });
 
   it("leaves only the login, the program files and a few pictures open", () => {

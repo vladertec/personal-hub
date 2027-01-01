@@ -527,6 +527,7 @@
   "door.unset": "No password is set on the server yet.",
   "door.foreign": "This request came from another site. Reload the page.",
   "door.offline": "No connection. Check the internet and try again.",
+  "door.private": "This is a private tab: it forgets the login when it closes. In a regular tab the login lasts 30 days.",
   "door.leave": "Log out",
   "door.leaveFailed": "No connection, try again",
   "staleSince": "Source unreachable. These are the last good figures, loaded {time}.",
