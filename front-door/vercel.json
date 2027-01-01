@@ -4,7 +4,7 @@
   "installCommand": "",
   "buildCommand": "mkdir -p dist && cp index.html enter.js ../public/preview.jpg ../src/app/icon.svg dist/ && printf 'User-agent: *\\nAllow: /\\n' > dist/robots.txt",
   "outputDirectory": "dist",
-  "ignoreCommand": "[ -n \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../public/preview.jpg ../src/app/icon.svg",
+  "ignoreCommand": "[ -n \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../public/preview.jpg ../src/app/icon.svg || exit 1",
   "redirects": [
     {
       "source": "/:path((?!preview\\.jpg|icon\\.svg|robots\\.txt).*)",
